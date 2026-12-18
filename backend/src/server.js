@@ -1,5 +1,6 @@
 import cors from "cors";
 import express from "express";
+import authRouter from "./routes/auth.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
@@ -11,7 +12,15 @@ app.get("/api/health", (_request, response) => {
   response.json({ status: "ok" });
 });
 
+app.use("/api/auth", authRouter);
+
+app.use((error, _request, response, _next) => {
+  const status = error.status ?? 500;
+  if (status >= 500) console.error(error);
+  const message = status >= 500 ? "The server could not complete the request." : error.message;
+  response.status(status).json({ message });
+});
+
 app.listen(port, () => {
   console.log(`Express API: http://localhost:${port}`);
 });
-
