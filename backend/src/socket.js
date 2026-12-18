@@ -1,5 +1,9 @@
 import { Server } from "socket.io";
 import { findSessionUser } from "./services/auth.js";
+import { checkConnection, markRead, peers, sendMessage } from "./services/conversations.js";
+
+let socketServer;
+export function getSocketServer() { return socketServer; }
 
 export function setupSocket(httpServer, allowedOrigins) {
   const io = new Server(httpServer, {
@@ -9,6 +13,7 @@ export function setupSocket(httpServer, allowedOrigins) {
       callback(null, !origin || allowedOrigins.includes(origin));
     },
   });
+  socketServer = io;
 
   io.use(async (socket, next) => {
     const token = socket.handshake.auth?.token;
@@ -26,7 +31,37 @@ export function setupSocket(httpServer, allowedOrigins) {
 
   io.on("connection", (socket) => {
     // Only the server chooses the room, using the verified JWT identity.
-    socket.join(socket.data.user.id);
+    const userId=socket.data.user.id;
+    const wasOffline=!io.sockets.adapter.rooms.get(userId)?.size;
+    socket.join(userId);
+    const broadcastPresence=async(event)=>{
+      try { for(const id of await peers(userId)) io.to(id).emit(event,{userId}); } catch(error) { console.error("Presence update failed",error.message); }
+    };
+    if(wasOffline) void broadcastPresence("user:online");
+    const handle=(event,fn)=>socket.on(event,async(payload,ack)=>{
+      const reply=typeof ack==="function"?ack:()=>{};
+      try {
+        // Recheck JWT, including expiry, on every privileged event.
+        await findSessionUser(socket.handshake.auth.token);
+        reply({ok:true,data:await fn(payload??{})});
+      } catch(error) { reply({ok:false,message:error.status && error.status<500 ? error.message : "Could not complete this action."}); }
+    });
+    handle("message:send",async({to,text})=>{
+      const message=await sendMessage(userId,to,text);
+      io.to(userId).to(to).emit("message:new",message);
+      return message;
+    });
+    for(const event of ["typing:start","typing:stop"]) handle(event,async({to})=>{
+      await checkConnection(userId,to); io.to(to).emit(event,{from:userId});
+    });
+    handle("message:read",async({conversationWith})=>{
+      const count=await markRead(userId,conversationWith);
+      io.to(userId).to(conversationWith).emit("message:read",{readerId:userId,conversationWith});
+      return count;
+    });
+    socket.on("disconnect",()=>{
+      if(!io.sockets.adapter.rooms.get(userId)?.size) void broadcastPresence("user:offline");
+    });
   });
 
   return io;

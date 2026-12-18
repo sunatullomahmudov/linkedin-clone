@@ -1,0 +1,10 @@
+import { Router } from "express";
+import { requireAuth, requireRole } from "../middleware/auth.js";
+import * as c from "../controllers/career.js";
+const router = Router();
+router.use(requireAuth);
+router.get("/me",requireRole("recruiter"),c.myCompanies);
+router.get("/:id",c.getCompany);
+router.post("/",requireRole("recruiter"),c.createCompany);
+router.put("/:id",requireRole("recruiter"),c.editCompany);
+export default router;

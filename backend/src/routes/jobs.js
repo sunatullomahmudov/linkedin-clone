@@ -1,0 +1,16 @@
+import { Router } from "express";
+import { requireAuth, requireRole } from "../middleware/auth.js";
+import * as c from "../controllers/career.js";
+const router = Router();
+router.use(requireAuth);
+router.get("/saved",c.savedJobs);
+router.get("/mine",requireRole("recruiter"),c.myJobs);
+router.get("/",c.listJobs);
+router.get("/:id",c.getJob);
+router.post("/",requireRole("recruiter"),c.createJob);
+router.put("/:id",requireRole("recruiter"),c.editJob);
+router.delete("/:id",requireRole("recruiter"),c.closeJob);
+router.post("/:id/save",c.toggleSaved);
+router.post("/:id/apply",requireRole("user"),c.apply);
+router.get("/:id/applications",requireRole("recruiter"),c.jobApplications);
+export default router;

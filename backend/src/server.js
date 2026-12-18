@@ -5,6 +5,12 @@ import authRouter from "./routes/auth.js";
 import { setupSocket } from "./socket.js";
 import connectionsRouter from "./routes/connections.js";
 import usersRouter from "./routes/users.js";
+import companiesRouter from "./routes/companies.js";
+import jobsRouter from "./routes/jobs.js";
+import applicationsRouter from "./routes/applications.js";
+import cvRouter from "./routes/cv.js";
+import conversationsRouter from "./routes/conversations.js";
+import companyFollowRouter from "./routes/companyFollow.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
@@ -25,6 +31,12 @@ app.get("/api/health", (_request, response) => {
 app.use("/api/auth", authRouter);
 app.use("/api/connections", connectionsRouter);
 app.use("/api/users", usersRouter);
+app.use("/api/companies", companiesRouter);
+app.use("/api/jobs", jobsRouter);
+app.use("/api/applications", applicationsRouter);
+app.use("/api/upload/cv", cvRouter);
+app.use("/api/conversations", conversationsRouter);
+app.use("/api/follow/company", companyFollowRouter);
 
 app.use((error, _request, response, _next) => {
   const status = error.status ?? 500;
