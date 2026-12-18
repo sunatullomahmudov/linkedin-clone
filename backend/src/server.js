@@ -5,7 +5,13 @@ import authRouter from "./routes/auth.js";
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
 
-app.use(cors({ origin: process.env.CLIENT_URL ?? "http://localhost:3000" }));
+const clientUrl = process.env.CLIENT_URL ?? "http://localhost:3000";
+const localOrigins = ["http://localhost:3000", "http://localhost:3001"];
+const allowedOrigins = process.env.NODE_ENV !== "production" && localOrigins.includes(clientUrl)
+  ? localOrigins
+  : [clientUrl];
+
+app.use(cors({ origin: allowedOrigins }));
 app.use(express.json());
 
 app.get("/api/health", (_request, response) => {
