@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "scripts": {
     "dev": "node --env-file-if-exists=.env --watch src/server.js",
-    "start": "node --env-file-if-exists=.env src/server.js"
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "seed:dev3": "node --env-file-if-exists=.env scripts/seed-dev3.js"
   },
   "type": "module",
   "private": true,

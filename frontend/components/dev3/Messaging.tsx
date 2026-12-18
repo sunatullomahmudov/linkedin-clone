@@ -1,38 +1,44 @@
 "use client";
 import { useEffect,useRef,useState,type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { request,type Conversation,type Message } from "@/lib/dev3-api";
 import { socket } from "@/lib/socket";
 import { type User } from "@/lib/api";
 import Shell,{button,input,Avatar,Icon} from "./Shell";
 function Chat({user}:{user:User}) {
-  const query=useSearchParams(),[conversations,setConversations]=useState<Conversation[]>([]),[selected,setSelected]=useState(query.get("userId")??""),[messages,setMessages]=useState<Message[]>([]),[text,setText]=useState(""),[typing,setTyping]=useState(false),[error,setError]=useState(""),[loading,setLoading]=useState(true),[connected,setConnected]=useState(socket.connected);
+  const query=useSearchParams(),client=useQueryClient(),[selected,setSelected]=useState(query.get("userId")??""),[text,setText]=useState(""),[typing,setTyping]=useState(false),[actionError,setError]=useState(""),[connected,setConnected]=useState(socket.connected);
   const timer=useRef<ReturnType<typeof setTimeout>|null>(null),remoteTimer=useRef<ReturnType<typeof setTimeout>|null>(null),end=useRef<HTMLDivElement>(null);
-  const refresh=()=>request<Conversation[]>("/conversations").then(setConversations).catch(e=>setError(e.message));
+  const list=useQuery({queryKey:["conversations",user.id],queryFn:()=>request<Conversation[]>("/conversations")});
+  const history=useQuery({queryKey:["messages",user.id,selected],queryFn:()=>request<Message[]>("/conversations/"+selected+"/messages"),enabled:Boolean(selected)});
+  const conversations=list.data??[],messages=history.data;
+  const loading=list.isLoading;
+  const error=actionError||list.error?.message||history.error?.message||"";
   useEffect(()=>{
-    let active=true;
-    request<Conversation[]>("/conversations").then(rows=>{if(active){setConversations(rows);setLoading(false);}}).catch(e=>{if(active){setError(e.message);setLoading(false);}});
-    const online=()=>{setConnected(true);void request<Conversation[]>("/conversations").then(setConversations).catch(()=>{});};
-    const offline=()=>setConnected(false);
-    const onPresence=()=>void request<Conversation[]>("/conversations").then(setConversations).catch(()=>{});
-    socket.on("connect",online);socket.on("disconnect",offline);socket.on("user:online",onPresence);socket.on("user:offline",onPresence);
-    return()=>{active=false;socket.off("connect",online);socket.off("disconnect",offline);socket.off("user:online",onPresence);socket.off("user:offline",onPresence);};
-  },[]);
-  useEffect(()=>{
-    let active=true;
-    const load=()=>{if(selected)void request<Message[]>("/conversations/"+selected+"/messages").then(rows=>{if(active){setMessages(previous=>{const merged=new Map(rows.map(m=>[m.id,m]));for(const m of previous)if((m.senderId===selected||m.receiverId===selected)&&!merged.has(m.id))merged.set(m.id,m);return [...merged.values()].sort((a,b)=>a.createdAt.localeCompare(b.createdAt));});if(socket.connected)socket.emit("message:read",{conversationWith:selected});}}).catch(e=>{if(active)setError(e.message);});};
-    const refreshList=()=>void request<Conversation[]>("/conversations").then(setConversations).catch(()=>{});
-    const onMessage=(m:Message)=>{refreshList();if(m.senderId===selected||m.receiverId===selected){setMessages(rows=>rows.some(x=>x.id===m.id)?rows:[...rows,m]);if(m.receiverId===user.id)socket.emit("message:read",{conversationWith:selected});}};
-    const onRead=({readerId,conversationWith}:{readerId:string;conversationWith:string})=>{refreshList();if(readerId===selected&&conversationWith===user.id)setMessages(rows=>rows.map(m=>m.senderId===user.id?{...m,read:true}:m));};
-    const onTyping=({from}:{from:string})=>{if(from===selected){setTyping(true);if(remoteTimer.current)clearTimeout(remoteTimer.current);remoteTimer.current=setTimeout(()=>setTyping(false),1800);}};
-    const onStop=({from}:{from:string})=>{if(from===selected)setTyping(false);};
-    socket.on("message:new",onMessage);socket.on("message:read",onRead);socket.on("typing:start",onTyping);socket.on("typing:stop",onStop);socket.on("connect",load);load();
-    return()=>{active=false;socket.off("message:new",onMessage);socket.off("message:read",onRead);socket.off("typing:start",onTyping);socket.off("typing:stop",onStop);socket.off("connect",load);if(timer.current)clearTimeout(timer.current);if(remoteTimer.current)clearTimeout(remoteTimer.current);if(selected&&socket.connected)socket.emit("typing:stop",{to:selected});};
-  },[selected,user.id]);
+    function refresh(){void client.invalidateQueries({queryKey:["conversations",user.id]});}
+    function online(){setConnected(true);refresh();if(selected)void client.invalidateQueries({queryKey:["messages",user.id,selected]});}
+    function offline(){setConnected(false);}
+    function onMessage(m:Message){
+      refresh();
+      const peer=m.senderId===user.id?m.receiverId:m.senderId;
+      void client.invalidateQueries({queryKey:["messages",user.id,peer]});
+    }
+    function onRead({readerId,conversationWith}:{readerId:string;conversationWith:string}){
+      refresh();
+      const peer=readerId===user.id?conversationWith:readerId;
+      void client.invalidateQueries({queryKey:["messages",user.id,peer]});
+    }
+    function onTyping({from}:{from:string}){if(from===selected){setTyping(true);if(remoteTimer.current)clearTimeout(remoteTimer.current);remoteTimer.current=setTimeout(()=>setTyping(false),1800);}}
+    function onStop({from}:{from:string}){if(from===selected)setTyping(false);}
+    socket.on("connect",online);socket.on("disconnect",offline);socket.on("user:online",refresh);socket.on("user:offline",refresh);
+    socket.on("message:new",onMessage);socket.on("message:read",onRead);socket.on("typing:start",onTyping);socket.on("typing:stop",onStop);
+    return()=>{socket.off("connect",online);socket.off("disconnect",offline);socket.off("user:online",refresh);socket.off("user:offline",refresh);socket.off("message:new",onMessage);socket.off("message:read",onRead);socket.off("typing:start",onTyping);socket.off("typing:stop",onStop);if(timer.current)clearTimeout(timer.current);if(remoteTimer.current)clearTimeout(remoteTimer.current);if(selected&&socket.connected)socket.emit("typing:stop",{to:selected});};
+  },[client,selected,user.id]);
+  useEffect(()=>{if(connected&&selected&&messages?.some(m=>m.receiverId===user.id&&!m.read))socket.emit("message:read",{conversationWith:selected});},[connected,messages,selected,user.id]);
   useEffect(()=>{end.current?.scrollIntoView({behavior:"smooth",block:"nearest"});},[messages]);
-  function select(id:string){setSelected(id);setMessages([]);setTyping(false);setText("");setError("");}
+  function select(id:string){setSelected(id);setTyping(false);setText("");setError("");}
   function changeText(value:string){setText(value);if(!selected||!socket.connected)return;socket.emit(value?"typing:start":"typing:stop",{to:selected});if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>socket.emit("typing:stop",{to:selected}),1000);}
-  function send(e:FormEvent){e.preventDefault();if(!text.trim()||!selected||!connected)return;const value=text.trim();setError("");socket.timeout(5000).emit("message:send",{to:selected,text:value},(err:Error|null,result:{ok:boolean;message?:string})=>{if(err||!result?.ok)setError(result?.message??"Message could not be sent.");else{setText("");socket.emit("typing:stop",{to:selected});void refresh();}});}
+  function send(e:FormEvent){e.preventDefault();if(!text.trim()||!selected||!connected)return;const value=text.trim();setError("");socket.timeout(5000).emit("message:send",{to:selected,text:value},(err:Error|null,result:{ok:boolean;message?:string})=>{if(err||!result?.ok)setError(result?.message??"Message could not be sent.");else{setText("");socket.emit("typing:stop",{to:selected});void client.invalidateQueries({queryKey:["conversations",user.id]});void client.invalidateQueries({queryKey:["messages",user.id,selected]});}});}
   const [search,setSearch]=useState(""),[unreadOnly,setUnreadOnly]=useState(false),[mobileThread,setMobileThread]=useState(Boolean(selected));
   const active=conversations.find(c=>c.user.id===selected);
   const visible=conversations.filter(c=>(!unreadOnly||c.unread>0)&&[c.user.firstName,c.user.lastName,c.user.headline,c.lastMessage?.text].filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase()));
@@ -53,7 +59,7 @@ function Chat({user}:{user:User}) {
       <section className={(mobileThread?"flex":"hidden md:flex")+" min-w-0 flex-col md:col-span-8"}>
       {active?<><header className="flex items-center justify-between gap-2 border-b border-[#E2E6EC] px-5 py-4"><div className="flex items-center gap-3"><button type="button" className="text-[#525866] md:hidden" onClick={()=>setMobileThread(false)} aria-label="Back to conversations"><Icon name="arrow_back"/></button><Avatar person={active.user} size={40}/><div><h2 className="text-[15px] font-semibold leading-[22px]">{active.user.firstName} {active.user.lastName}</h2><p className="text-[13px] leading-[18px] text-[#525866]">{active.online?"Online":"Offline"}{active.user.headline?" · "+active.user.headline:""}</p></div></div></header>
         <div className="flex max-h-[540px] min-h-[540px] flex-1 flex-col gap-4 overflow-y-auto bg-[#F8FAFC] p-5">
-          {messages.filter(m=>m.senderId===selected||m.receiverId===selected).map((m,i,rows)=>{const own=m.senderId===user.id;const day=new Date(m.createdAt).toLocaleDateString();return <div key={m.id} className="contents">{(i===0||new Date(rows[i-1].createdAt).toLocaleDateString()!==day)&&<div className="flex justify-center"><span className="rounded-full bg-[#EFF2F6] px-3 py-1 text-[12px] font-medium text-[#525866]">{day===new Date().toLocaleDateString()?"Today":day}</span></div>}<div className={"flex max-w-xl items-start gap-2 "+(own?"self-end flex-row-reverse":"self-start")}><Avatar person={own?user:active.user} size={36}/><div className={"flex min-w-0 flex-col gap-1 "+(own?"items-end":"items-start")}><div className="flex items-baseline gap-2 text-[13px]"><span className="font-medium">{own?"You":active.user.firstName+" "+active.user.lastName}</span><span className="text-[#525866]">{time(m.createdAt)}{own&&m.read?" · Read":""}</span></div><div className={"rounded-[16px] px-4 py-3 shadow-sm "+(own?"bg-[#0A66C2] text-white":"border border-[#E2E6EC] bg-white")}><p className="whitespace-pre-wrap break-words text-[14px] leading-[21px]">{m.text}</p></div></div></div></div>})}
+          {(messages??[]).filter(m=>m.senderId===selected||m.receiverId===selected).map((m,i,rows)=>{const own=m.senderId===user.id;const day=new Date(m.createdAt).toLocaleDateString();return <div key={m.id} className="contents">{(i===0||new Date(rows[i-1].createdAt).toLocaleDateString()!==day)&&<div className="flex justify-center"><span className="rounded-full bg-[#EFF2F6] px-3 py-1 text-[12px] font-medium text-[#525866]">{day===new Date().toLocaleDateString()?"Today":day}</span></div>}<div className={"flex max-w-xl items-start gap-2 "+(own?"self-end flex-row-reverse":"self-start")}><Avatar person={own?user:active.user} size={36}/><div className={"flex min-w-0 flex-col gap-1 "+(own?"items-end":"items-start")}><div className="flex items-baseline gap-2 text-[13px]"><span className="font-medium">{own?"You":active.user.firstName+" "+active.user.lastName}</span><span className="text-[#525866]">{time(m.createdAt)}{own&&m.read?" · Read":""}</span></div><div className={"rounded-[16px] px-4 py-3 shadow-sm "+(own?"bg-[#0A66C2] text-white":"border border-[#E2E6EC] bg-white")}><p className="whitespace-pre-wrap break-words text-[14px] leading-[21px]">{m.text}</p></div></div></div></div>})}
           {typing&&<p className="text-[13px] text-[#525866]">{active.user.firstName} is typing…</p>}<div ref={end}/>
         </div>
         <form onSubmit={send} className="flex flex-col gap-2 border-t border-[#E2E6EC] bg-white p-4"><textarea rows={2} className={input+" resize-none"} aria-label="Write a message" placeholder="Write a message..." value={text} onChange={e=>changeText(e.target.value)} maxLength={4000}/><div className="flex items-center justify-between"><button type="button" aria-label="Insert emoji" onClick={()=>changeText(text+" 🙂")} className="grid h-9 w-9 place-items-center rounded-full text-[#525866] hover:bg-[#EFF2F6]"><Icon name="mood"/></button><button className={button} disabled={!text.trim()||!connected}>Send</button></div></form>

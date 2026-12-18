@@ -32,7 +32,7 @@ export function editCompany(user, id, body) {
   });
 }
 export async function getCompany(user, id) {
-  const [companies, jobs, follows] = await Promise.all(["companies.json", "jobs.json", "follows.json"].map(readData));
+  const [companies, jobs, follows] = await Promise.all([readData("companies.json"), jobData(user), readData("follows.json")]);
   const company = found(companies.find(x => x.id === id), "Company");
   const followers = follows.filter(x => x.targetType === "company" && x.targetId === id);
   return { ...company, followersCount: followers.length, isFollowing: followers.some(x => x.followerId === user.id), jobs: jobs.filter(x => x.companyId === id && x.isOpen) };
@@ -64,7 +64,7 @@ async function jobData(user) {
   return jobs.map(job => ({ ...job, company: companies.find(x => x.id === job.companyId)?.name ?? "", logoUrl: companies.find(x => x.id === job.companyId)?.logoUrl ?? "", isSaved: saved.some(x => x.userId === user.id && x.jobId === job.id), hasApplied: applications.some(x => x.userId === user.id && x.jobId === job.id) }));
 }
 export async function listJobs(user, query) {
-  return (await jobData(user)).filter(x => x.isOpen && (!query.type || x.type === query.type) && (!query.level || x.level === query.level) && (!query.location || x.location.toLowerCase().includes(String(query.location).toLowerCase()))).sort((a,b) => b.createdAt.localeCompare(a.createdAt));
+  return (await jobData(user)).filter(x => x.isOpen && (!query.q || [x.title,x.company,x.description,...x.requirements].join(" ").toLowerCase().includes(String(query.q).trim().toLowerCase())) && (!query.type || x.type === query.type) && (!query.level || x.level === query.level) && (!query.location || x.location.toLowerCase().includes(String(query.location).toLowerCase()))).sort((a,b) => b.createdAt.localeCompare(a.createdAt));
 }
 export async function getJob(user,id) { return found((await jobData(user)).find(x => x.id === id), "Job"); }
 export async function savedJobs(user) { return (await jobData(user)).filter(x => x.isSaved); }

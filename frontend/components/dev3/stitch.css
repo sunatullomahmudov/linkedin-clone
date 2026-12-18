@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
 
 .dev3 {
   font-family: "Inter", Arial, sans-serif;
@@ -7,19 +7,22 @@
   font-size: 14px;
   line-height: 21px;
 }
-.dev3 .material-symbols-outlined {
-  font-family: "Material Symbols Outlined";
-  font-weight: normal;
-  font-style: normal;
-  display: inline-block;
-  width: 1em;
-  height: 1em;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  overflow: hidden;
-  white-space: nowrap;
-  font-feature-settings: "liga";
-  -webkit-font-feature-settings: "liga";
-  -webkit-font-smoothing: antialiased;
+.dev3[data-theme="dark"] {
+  color-scheme: dark;
+  color: #E6E9F0;
+  background: #191C21;
 }
+.dev3[data-theme="dark"] [class~="bg-white"] { background-color: #23272F; }
+.dev3[data-theme="dark"] :is([class~="bg-[#F8FAFC]"],[class~="focus:bg-white"]:focus,[class~="hover:bg-[#F8FAFC]"]:hover) { background-color: #2A3039; }
+.dev3[data-theme="dark"] :is([class~="bg-[#EFF2F6]"],[class~="hover:bg-[#EFF2F6]"]:hover,[class~="bg-[#E6E9F0]"]) { background-color: #333A46; }
+.dev3[data-theme="dark"] :is([class~="bg-[#EBF3FC]"],[class~="hover:bg-[#EBF3FC]"]:hover,[class~="bg-[#E8EEF7]"]) { background-color: #24344D; }
+.dev3[data-theme="dark"] :is([class~="text-[#525866]"],[class~="text-slate-500"]) { color: #ADB9C9; }
+.dev3[data-theme="dark"] :is([class~="text-[#004182]"],[class~="text-[#24344D]"],[class~="text-[#0A66C2]"]) { color: #90C2FC; }
+.dev3[data-theme="dark"] :is([class~="text-[#191C21]"],[class~="hover:text-[#191C21]"]:hover) { color: #F4F6F8; }
+.dev3[data-theme="dark"] :is([class~="border-[#E2E6EC]"],[class~="border-[#E6F4EC]"]) { border-color: #414957; }
+.dev3[data-theme="dark"] [class~="divide-[#E2E6EC]"] > * + * { border-color: #414957; }
+.dev3[data-theme="dark"] :is([class~="bg-red-50"],[class~="bg-[#FFDAD6]"]) { background-color: #532B2D; color: #FFDAD6; }
+.dev3[data-theme="dark"] [class~="bg-[#E6F4EC]"] { background-color: #143E2D; color:#A6EDCB; }
+.dev3[data-theme="dark"] [class~="text-[#057642]"] { color: #73D5A4; }
+.dev3[data-theme="dark"] [class~="border-white"] { border-color: #23272F; }
+.dev3[data-theme="dark"] input, .dev3[data-theme="dark"] textarea, .dev3[data-theme="dark"] select { color: #F4F6F8; }
