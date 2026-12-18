@@ -1,6 +1,8 @@
+import { createServer } from "node:http";
 import cors from "cors";
 import express from "express";
 import authRouter from "./routes/auth.js";
+import { setupSocket } from "./socket.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
@@ -27,6 +29,9 @@ app.use((error, _request, response, _next) => {
   response.status(status).json({ message });
 });
 
-app.listen(port, () => {
+const httpServer = createServer(app);
+setupSocket(httpServer, allowedOrigins);
+
+httpServer.listen(port, () => {
   console.log(`Express API: http://localhost:${port}`);
 });
