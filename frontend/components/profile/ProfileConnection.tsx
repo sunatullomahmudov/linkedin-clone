@@ -33,7 +33,7 @@ export default function ProfileConnection({ token, viewerId, profileId, connecti
     }
   }
 
-  if (connection?.status === "accepted") return <span className="text-sm font-medium">Connected</span>;
+  if (connection?.status === "accepted") return <Link href={`/messages?userId=${encodeURIComponent(profileId)}`} className={buttonStyle}>Message</Link>;
   if (connection?.status === "pending") {
     return <Link href={connection.senderId === viewerId ? "/network#sent" : "/network#invitations"} className="text-sm font-semibold text-[#0a66c2]">
       {connection.senderId === viewerId ? "Request sent" : "Respond to invitation"}

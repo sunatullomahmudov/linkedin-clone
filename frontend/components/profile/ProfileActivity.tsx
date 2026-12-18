@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api";
 import { authHeaders, errorText } from "@/lib/session";
@@ -47,7 +48,7 @@ export default function ProfileActivity({ id, token, isOwner }: { id: string; to
         {!posts && !error && <p role="status" className="mt-2 text-sm">Loading activity…</p>}
         {posts?.length === 0 && <p className="mt-2 text-sm text-[#525866]">No posts yet.</p>}
         {posts && <ul className="divide-y divide-slate-100">
-          {posts.map((post) => <li key={post.id} className="whitespace-pre-wrap break-words py-3 text-sm">{post.text || post.content}</li>)}
+          {posts.map((post) => <li key={post.id} className="whitespace-pre-wrap break-words py-3 text-sm"><Link href={`/posts/${encodeURIComponent(post.id)}`} className="hover:underline">{post.text || post.content || "Open post"}</Link></li>)}
         </ul>}
       </section>
     </>

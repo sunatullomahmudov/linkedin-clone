@@ -19,5 +19,5 @@ export function resultHref(result: SearchResult) {
   if (result.type === "people") return `/profile/${id}`;
   if (result.type === "jobs") return `/jobs/${id}`;
   if (result.type === "companies") return `/companies/${id}`;
-  return result.authorId ? `/profile/${encodeURIComponent(result.authorId)}?tab=activity` : null;
+  return `/posts/${id}`;
 }

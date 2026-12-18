@@ -52,6 +52,8 @@ export default function SessionStatus() {
         <p>Signed in as {user.firstName} {user.lastName} ({user.role})</p>
         <div className="mt-2 flex flex-wrap gap-4">
           <Link className="underline" href={`/profile/${user.id}`}>View profile</Link>
+          <Link className="underline" href="/feed">Feed</Link>
+          <Link className="underline" href="/notifications">Notifications</Link>
           <Link className="underline" href="/network">My Network</Link>
           <Link className="underline" href="/search">Search</Link>
           <button className="underline" onClick={logout}>Sign out</button>

@@ -1,9 +1,21 @@
 # Dev 2 — Feed ва Notifications
 
-[ТЗ](TZ.md) · [Git ва запуск](README.md#git-барои-се-нафар)
+[ТЗ](TZ.md) · [Дастури даста](TEAM.md) · [Запуск](README.md#запуск)
 
-1. **Feed — `feature/feed`.** Дар [frontend/app](frontend/app) `feed/page.tsx`, дар [backend/src](backend/src) `routes/posts.js` ва `controllers/posts.js` соз. Аввал пост навис, дар лента бин ва баъди reload санҷ. Автор метавонад edit/delete кунад. Ба Dev 1 формати рӯйхати постҳои корбарро барои Activity деҳ. PR → review → merge.
-2. **Амалҳои пост — `feature/post-actions`.** Ба [frontend/app](frontend/app) `saved/page.tsx` ва `hashtag/[tag]/page.tsx` илова кун. Картинкаи файлӣ, reactions, comments + як сатҳи reply, repost, bookmark, hashtag ва pagination аз 10 пост. Филтри connections/follows-ро бо Dev 1 пайваст кун.
-3. **Notifications — `feature/notifications`.** Дар [backend/src](backend/src) `utils/createNotification.js` ва `routes/notifications.js`, дар [frontend/app](frontend/app) `notifications/page.tsx` соз. Имзои helper-ро барвақт бо ҳама мувофиқа кун. Сохтан, `notification:new`, badge, read/read-all ва гузаштан ба объекти дуруст. Reaction/comment, request/accept, follow, repost, endorsement ва ду рӯйдоди откликро санҷ.
-4. Push ва PR барои ҳар қисми санҷидашуда. Файли нав сохтӣ, дар ҳамин дастур ба он ссылкаи мустақим мон.
+- [Feed](frontend/app/feed/page.tsx) ва [Post API](backend/src/routes/posts.js) барои эҷод, таҳрир ва нест кардани пост, боркунии акс, reaction, comment, reply ва repost. Фақат муаллиф посташро таҳрир ё нест мекунад.
+- [Saved](frontend/app/saved/page.tsx) bookmark-ҳои аккаунти воридшударо нишон медиҳад. [Hashtag](frontend/app/hashtag/%5Btag%5D/page.tsx) постҳоро аз рӯйи тег мегирад. Feed филтри connections/follows ва 10 пост дар як саҳифа дорад.
+- [Notifications](frontend/app/notifications/page.tsx), [Notifications API](backend/src/routes/notifications.js) ва [createNotification](backend/src/utils/createNotification.js) огоҳиҳоро сабт мекунанд. Badge бо `notification:new` нав мешавад. Огоҳиро яктоӣ ё ҳамаро якҷоя ҳамчун хондашуда қайд кардан мумкин аст.
+- [Connections](backend/src/controllers/connections.js), [Follow](backend/src/controllers/follows.js), [Endorsement](backend/src/controllers/profileDetails.js) ва [Applications](backend/src/services/career.js) ҳамон helper-ро истифода мебаранд.
+- [Search](frontend/components/search/searchResults.ts) ва [Activity](frontend/components/profile/ProfileActivity.tsx) ба саҳифаи пост мебаранд.
 
+## Санҷиш
+
+Дар Git Bash, аз решаи repo, барои demo аввал аккаунтҳо ва Jobs, баъд постҳоро соз:
+
+```bash
+cd backend
+npm run seed:dev3
+npm run seed:dev2
+```
+
+Бо як аккаунт пост эҷод кун. Бо аккаунти дуюм reaction, comment, reply, repost ва bookmark-ро бисанҷ. Аккаунти аввал бояд notification гирад. Баъди refresh постҳо ва read status-ро боз бин. Саҳифаи дуюми Feed бо 15 пости demo кор мекунад.
