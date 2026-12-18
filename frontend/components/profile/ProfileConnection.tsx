@@ -1,0 +1,49 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { apiRequest } from "@/lib/api";
+import { authHeaders, errorText } from "@/lib/session";
+
+export type ProfileConnectionRecord = { id: string; senderId: string; receiverId: string; status: "accepted" | "pending" | "declined" };
+
+export default function ProfileConnection({ token, viewerId, profileId, connection, onChange }: {
+  token: string;
+  viewerId: string;
+  profileId: string;
+  connection: ProfileConnectionRecord | null;
+  onChange: (connection: ProfileConnectionRecord | null) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const buttonStyle = "rounded-full bg-[#0a66c2] px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-50";
+
+  async function connect() {
+    setBusy(true);
+    setError("");
+
+    try {
+      onChange(await apiRequest<ProfileConnectionRecord>(`/connections/${encodeURIComponent(profileId)}`, {
+        method: "POST", headers: authHeaders(token),
+      }));
+    } catch (error) {
+      setError(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (connection?.status === "accepted") return <span className="text-sm font-medium">Connected</span>;
+  if (connection?.status === "pending") {
+    return <Link href={connection.senderId === viewerId ? "/network#sent" : "/network#invitations"} className="text-sm font-semibold text-[#0a66c2]">
+      {connection.senderId === viewerId ? "Request sent" : "Respond to invitation"}
+    </Link>;
+  }
+
+  return (
+    <div>
+      <button type="button" className={buttonStyle} disabled={busy} onClick={() => void connect()}>Connect</button>
+      {error && <p role="alert" className="mt-1 text-sm text-red-700">{error}</p>}
+    </div>
+  );
+}

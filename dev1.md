@@ -27,3 +27,10 @@
 - `PUT /api/connections/:id/accept` ё `PUT /api/connections/:id/decline` — танҳо қабулкунанда метавонад ҷавоб диҳад. `:id` ID-и request аст.
 - `GET /api/connections` — connection-ҳои қабулшуда. `DELETE /api/connections/:id` — фиристанда request-и pending-ро бекор мекунад ё ҳар яке аз ду тараф connection-и қабулшударо мебардорад.
 - Барои Messaging, дар `connections.json` сабтро бо `status: "accepted"` ва ID-и ҳар ду корбар (дар ҳар ду самт) санҷед. ID-и фиристандаро аз JWT гиред.
+
+## Санҷиши Dev 1
+
+- **Profile** — [саҳифа](frontend/app/profile/%5Bid%5D/page.tsx) ва [компонентҳо](frontend/components/profile). Аз Home → View profile ворид шав. Edit intro, About, Education, Experience, Skills ва аксҳоро санҷ. Барои акс аз /api/upload/image бо FormData, майдони image ва kind (avatar ё cover) истифода мебарем. Сервер то 2 MB қабул мекунад. Профили корбари дуюмро бин, то дар Analytics ҳамчун viewer сабт шавад. Endorse танҳо байни connection-ҳои қабулшуда кор мекунад.
+- **Network** — [саҳифа](frontend/app/network/page.tsx). Бо ду аккаунт Connect → Accept-ро гузар, reload кун ва дар Connections бин. Ignore, Withdraw ва Remove ҳам дастрасанд.
+- **Follow ва Search** — [Follow API](backend/src/routes/follows.js), [Search API](backend/src/routes/search.js) ва [саҳифаи Search](frontend/app/search/page.tsx). Search дар header баъди 300 ms то 5 пешниҳод медиҳад. Филтрҳои People, Posts, Jobs, Companies дар URL нигоҳ дошта мешаванд.
+- **Ҳамгироӣ** — Search ва Activity аз JSON-и модулҳои дигар мехонанд. Формати лозим дар қисми 4-и ТЗ ҳаст. Вақте Feed, Jobs ва Companies меоянд, натиҷа ва гузаштан ба саҳифаҳои онҳо бо маълумоти воқеӣ санҷида мешавад.

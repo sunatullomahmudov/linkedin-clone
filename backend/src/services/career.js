@@ -38,17 +38,6 @@ export async function getCompany(user, id) {
   return { ...company, followersCount: followers.length, isFollowing: followers.some(x => x.followerId === user.id), jobs: jobs.filter(x => x.companyId === id && x.isOpen) };
 }
 export async function myCompanies(user) { return (await readData("companies.json")).filter(x => x.ownerId === user.id); }
-export async function toggleCompanyFollow(user,id) {
-  const company = await getCompany(user,id);
-  const following = await updateData("follows.json", rows => {
-    const index = rows.findIndex(x=>x.followerId===user.id&&x.targetType==="company"&&x.targetId===id);
-    if(index>=0){rows.splice(index,1);return false;}
-    rows.push({id:randomUUID(),followerId:user.id,targetType:"company",targetId:id,createdAt:now()});
-    return true;
-  });
-  if(following&&company.ownerId!==user.id)await notify(company.ownerId,"follow",user.id,id);
-  return {isFollowing:following};
-}
 function jobFields(body) {
   const type = required(body.type, "Type"), level = required(body.level, "Level");
   if (!["remote", "office", "hybrid"].includes(type) || !["junior", "middle", "senior"].includes(level)) throw fail(400, "Invalid type or level.");

@@ -6,16 +6,29 @@ import {
   sendRequest,
 } from "../services/connections.js";
 
+import { readData } from "../utils/db.js";
+import { personSummary } from "../services/social.js";
+
+async function withPeople(connections, userId) {
+  const users = await readData("users.json");
+  const byId = new Map(users.map((user) => [user.id, user]));
+  return connections.flatMap((connection) => {
+    const otherId = connection.senderId === userId ? connection.receiverId : connection.senderId;
+    const person = byId.get(otherId);
+    return person ? [{ ...connection, person: personSummary(person) }] : [];
+  });
+}
+
 export async function getConnections(request, response) {
-  response.json(await listConnections(request.user.id));
+  response.json(await withPeople(await listConnections(request.user.id), request.user.id));
 }
 
 export async function getRequests(request, response) {
-  response.json(await listRequests(request.user.id, "received"));
+  response.json(await withPeople(await listRequests(request.user.id, "received"), request.user.id));
 }
 
 export async function getSentRequests(request, response) {
-  response.json(await listRequests(request.user.id, "sent"));
+  response.json(await withPeople(await listRequests(request.user.id, "sent"), request.user.id));
 }
 
 export async function createRequest(request, response) {

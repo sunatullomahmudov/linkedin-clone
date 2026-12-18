@@ -4,7 +4,6 @@ export const createCompany = send(r => service.createCompany(r.user,r.body),201)
 export const editCompany = send(r => service.editCompany(r.user,r.params.id,r.body));
 export const getCompany = send(r => service.getCompany(r.user,r.params.id));
 export const myCompanies = send(r => service.myCompanies(r.user));
-export const toggleCompanyFollow = send(r => service.toggleCompanyFollow(r.user,r.params.id));
 export const createJob = send(r => service.createJob(r.user,r.body),201);
 export const editJob = send(r => service.editJob(r.user,r.params.id,r.body));
 export const closeJob = send(r => service.editJob(r.user,r.params.id,{},true));

@@ -1,0 +1,9 @@
+import { Router } from "express";
+import { search } from "../controllers/search.js";
+import { requireAuth } from "../middleware/auth.js";
+
+const router = Router();
+
+router.get("/", requireAuth, search);
+
+export default router;

@@ -2,10 +2,18 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ApiError, apiRequest, tokenKey, type User } from "@/lib/api";
+import { apiRequest } from "@/lib/api";
+import { authHeaders, errorText, useSession } from "@/lib/session";
+import MemberHeader from "@/components/MemberHeader";
+import FollowButton from "@/components/network/FollowButton";
+import { imageUrl } from "@/components/network/Person";
+import ProfileActivity from "./ProfileActivity";
+import ProfileConnection, { type ProfileConnectionRecord } from "./ProfileConnection";
 import ProfileEditor from "./ProfileEditor";
+import ProfileHistory, { type HistoryEntry } from "./ProfileHistory";
+import ProfilePhoto from "./ProfilePhoto";
+import ProfileSkills, { type Skill } from "./ProfileSkills";
 
 export type Profile = {
   id: string;
@@ -16,126 +24,110 @@ export type Profile = {
   about: string;
   avatarUrl: string;
   coverUrl: string;
+  connection: ProfileConnectionRecord | null;
+  connectionCount: number;
+  followerCount: number;
+  experience: HistoryEntry[];
+  education: HistoryEntry[];
+  skills: Skill[];
 };
 
-export default function ProfilePage({ id }: { id: string }) {
-  const router = useRouter();
+export default function ProfilePage({ id, showActivity }: { id: string; showActivity: boolean }) {
+  const { session, error: sessionError } = useSession();
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [viewerId, setViewerId] = useState("");
   const [editor, setEditor] = useState<"intro" | "about" | null>(null);
   const [error, setError] = useState("");
+  const token = session?.token;
+  const viewerId = session?.user.id;
+  const isOwner = !!profile && profile.id === viewerId;
 
   useEffect(() => {
+    if (!token) return;
     const controller = new AbortController();
+    apiRequest<Profile>(`/users/${encodeURIComponent(id)}`, {
+      headers: authHeaders(token),
+      signal: controller.signal,
+    }).then((data) => {
+      if (!controller.signal.aborted) setProfile(data);
+    }).catch((error) => {
+      if (!controller.signal.aborted) setError(errorText(error));
+    });
 
-    async function loadProfile() {
-      const token = localStorage.getItem(tokenKey);
-      if (!token) {
-        router.replace("/login");
-        return;
-      }
-
-      const options = {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: controller.signal,
-      };
-
-      try {
-        const [viewer, currentProfile] = await Promise.all([
-          apiRequest<User>("/auth/me", options),
-          apiRequest<Profile>(`/users/${encodeURIComponent(id)}`, options),
-        ]);
-        if (controller.signal.aborted) return;
-        setViewerId(viewer.id);
-        setProfile(currentProfile);
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        if (error instanceof ApiError && error.status === 401) {
-          localStorage.removeItem(tokenKey);
-          router.replace("/login");
-          return;
-        }
-
-        setError(error instanceof ApiError ? error.message : "Could not load this profile.");
-      }
-    }
-
-    void loadProfile();
     return () => controller.abort();
-  }, [id, router]);
+  }, [id, token]);
 
-  const isOwnProfile = profile?.id === viewerId;
+  function saveProfile({ firstName, lastName, headline, location, about, avatarUrl, coverUrl }: Profile) {
+    setProfile((current) => current && { ...current, firstName, lastName, headline, location, about, avatarUrl, coverUrl });
+  }
+
+  function updateSection(section: "experience" | "education" | "skills" | "connection", data: Profile[typeof section]) {
+    setProfile((current) => current && { ...current, [section]: data });
+  }
 
   return (
     <div className="min-h-screen bg-[#f4f6f8] text-[#191c21]">
-      <header className="border-b border-slate-200 bg-white">
-        <nav className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-4">
-          <Link href="/" className="font-semibold text-[#0a66c2]">LinkedIn Clone</Link>
-          {viewerId && (
-            <Link href={`/profile/${viewerId}`} className="rounded-full bg-[#ebf3fc] px-4 py-2 text-sm font-medium text-[#004182]">
-              Me
-            </Link>
-          )}
-        </nav>
-      </header>
-
+      {session && <MemberHeader userId={session.user.id} token={session.token} />}
       <main className="mx-auto max-w-[1200px] px-4 py-6">
-        {error && <p role="alert">{error}</p>}
-        {!profile && !error && <p role="status">Loading profile…</p>}
+        {(error || sessionError) && <p role="alert">{error || sessionError}</p>}
+        {!profile && !error && !sessionError && <p role="status">Loading profile…</p>}
 
-        {profile && (
+        {profile && token && viewerId && (
           <div className="max-w-[760px] space-y-4">
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-              <div className="relative h-28 bg-[#ebf3fc] sm:h-48">
-                {profile.coverUrl && (
-                  <Image src={profile.coverUrl} alt="" fill unoptimized className="object-cover" />
-                )}
-              </div>
+            <nav aria-label="Profile sections" className="flex gap-2 text-sm font-semibold">
+              <Link href={`/profile/${encodeURIComponent(id)}`} aria-current={!showActivity ? "page" : undefined} className="rounded-full border border-slate-200 bg-white px-4 py-1.5 aria-[current=page]:border-[#0a66c2] aria-[current=page]:text-[#0a66c2]">Profile</Link>
+              <Link href={`/profile/${encodeURIComponent(id)}?tab=activity`} aria-current={showActivity ? "page" : undefined} className="rounded-full border border-slate-200 bg-white px-4 py-1.5 aria-[current=page]:border-[#0a66c2] aria-[current=page]:text-[#0a66c2]">Activity</Link>
+            </nav>
+            {showActivity ? <ProfileActivity id={profile.id} token={token} isOwner={false} /> : <>
+              <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <div className="relative h-28 bg-[#ebf3fc] sm:h-48">
+                  {profile.coverUrl && <Image src={imageUrl(profile.coverUrl)} alt="" fill unoptimized className="object-cover" />}
+                </div>
 
-              <div className="px-4 pb-6 sm:px-6">
-                <div className="flex items-end justify-between gap-4">
-                  <div className="relative -mt-12 grid size-24 shrink-0 place-items-center overflow-hidden rounded-full border-4 border-white bg-[#ebf3fc] text-2xl font-semibold text-[#004182] sm:-mt-16 sm:size-32">
-                    {profile.avatarUrl ? (
-                      <Image src={profile.avatarUrl} alt="" fill unoptimized className="object-cover" />
-                    ) : (
-                      <span aria-hidden="true">{profile.firstName[0]}{profile.lastName[0]}</span>
-                    )}
+                <div className="px-4 pb-6 sm:px-6">
+                  <div className="flex items-end justify-between gap-4">
+                    <div className="relative -mt-12 grid size-24 shrink-0 place-items-center overflow-hidden rounded-full border-4 border-white bg-[#ebf3fc] text-2xl font-semibold text-[#004182] sm:-mt-16 sm:size-32">
+                      {profile.avatarUrl ? (
+                        <Image src={imageUrl(profile.avatarUrl)} alt="" fill unoptimized className="object-cover" />
+                      ) : (
+                        <span aria-hidden="true">{profile.firstName[0]}{profile.lastName[0]}</span>
+                      )}
+                    </div>
+                    {isOwner && <button type="button" onClick={() => setEditor("intro")} className="rounded-full px-3 py-2 text-sm font-semibold text-[#0a66c2] hover:bg-blue-50">Edit intro</button>}
                   </div>
-                  {isOwnProfile && (
-                    <button type="button" onClick={() => setEditor("intro")} className="rounded-full px-3 py-2 text-sm font-semibold text-[#0a66c2] hover:bg-blue-50">
-                      Edit intro
-                    </button>
+
+                  <h1 className="mt-3 break-words text-2xl font-semibold">{profile.firstName} {profile.lastName}</h1>
+                  {profile.headline && <p className="mt-1 break-words">{profile.headline}</p>}
+                  {profile.location && <p className="mt-2 break-words text-sm text-[#525866]">{profile.location}</p>}
+                  <p className="mt-2 text-sm font-medium text-[#0a66c2]">
+                    {profile.connectionCount} {profile.connectionCount === 1 ? "connection" : "connections"}
+                    {isOwner && ` · ${profile.followerCount} ${profile.followerCount === 1 ? "follower" : "followers"}`}
+                  </p>
+                  {isOwner ? <ProfilePhoto token={token} onSave={saveProfile} /> : (
+                    <div className="mt-4 flex flex-wrap items-center gap-3">
+                      <ProfileConnection token={token} viewerId={viewerId} profileId={profile.id} connection={profile.connection} onChange={(connection) => updateSection("connection", connection)} />
+                      <FollowButton token={token} type="user" id={profile.id} />
+                    </div>
                   )}
                 </div>
-
-                <h1 className="mt-3 text-2xl font-semibold">{profile.firstName} {profile.lastName}</h1>
-                {profile.headline && <p className="mt-1 break-words">{profile.headline}</p>}
-                {profile.location && <p className="mt-2 break-words text-sm text-[#525866]">{profile.location}</p>}
-              </div>
-            </section>
-
-            {(isOwnProfile || profile.about) && (
-              <section className="rounded-2xl border border-slate-200 bg-white px-4 py-5 sm:px-6">
-                <div className="flex items-center justify-between gap-4">
-                  <h2 className="text-[17px] font-semibold">About</h2>
-                  {isOwnProfile && (
-                    <button type="button" onClick={() => setEditor("about")} className="rounded-full px-3 py-2 text-sm font-semibold text-[#0a66c2] hover:bg-blue-50">
-                      Edit about section
-                    </button>
-                  )}
-                </div>
-                {profile.about && <p className="mt-2 whitespace-pre-wrap break-words">{profile.about}</p>}
               </section>
-            )}
 
-            {editor && (
-              <ProfileEditor
-                mode={editor}
-                profile={profile}
-                onClose={() => setEditor(null)}
-                onSave={setProfile}
-              />
-            )}
+              {(isOwner || profile.about) && (
+                <section className="rounded-2xl border border-slate-200 bg-white px-4 py-5 sm:px-6">
+                  <div className="flex items-center justify-between gap-4">
+                    <h2 className="text-[17px] font-semibold">About</h2>
+                    {isOwner && <button type="button" onClick={() => setEditor("about")} className="rounded-full px-3 py-2 text-sm font-semibold text-[#0a66c2] hover:bg-blue-50">Edit about section</button>}
+                  </div>
+                  {profile.about && <p className="mt-2 whitespace-pre-wrap break-words">{profile.about}</p>}
+                </section>
+              )}
+
+              <ProfileActivity id={profile.id} token={token} isOwner={isOwner} />
+              <ProfileHistory token={token} section="experience" items={profile.experience} isOwner={isOwner} onChange={(items) => updateSection("experience", items)} />
+              <ProfileHistory token={token} section="education" items={profile.education} isOwner={isOwner} onChange={(items) => updateSection("education", items)} />
+              <ProfileSkills token={token} profileId={profile.id} viewerId={viewerId} skills={profile.skills} connected={profile.connection?.status === "accepted"} onChange={(skills) => updateSection("skills", skills)} />
+
+              {editor && <ProfileEditor mode={editor} profile={profile} onClose={() => setEditor(null)} onSave={saveProfile} />}
+            </>}
           </div>
         )}
       </main>
