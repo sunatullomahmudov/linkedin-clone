@@ -2,6 +2,10 @@
 
 Манбаъ — [ТЗ-и аслӣ](https://claude.ai/artifact/9jNT6Azqe3F5hyNNGJKMVX#dd705a02-ec22). Се нафар, ду рӯз. Ҳамаи талаботи ҳатмӣ аз қисми 3-и ТЗ барои демо. API, рӯйдодҳо ва моделҳоро аз қисми 4 гиред.
 
+## Дизайн
+
+Ҳар се Dev саҳифаҳои худро аз рӯйи як макет месозанд. Пеш аз push саҳифаи худро бо макет муқоиса кунед. [Макети LinkedIn Clone дар Stitch](https://stitch.google.com/projects/1881415910110618843)
+
 ## Сохтор
 
 - [frontend/app](frontend/app) — саҳифаҳо ва layout. API client ва socket client-ро дар `frontend/lib/` ҳангоми вазифаи аввал созед.

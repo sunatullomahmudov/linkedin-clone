@@ -24,7 +24,7 @@ npm ci
 npm run dev
 ```
 
-Frontend — http://localhost:3000. Express — http://localhost:4000. Дар http://localhost:4000/api/health бояд `{"status":"ok"}` бинӣ. Барои пайгирии код аз [саҳифаи аввал](frontend/app/page.tsx) ва [сервер](backend/src/server.js) сар кун.
+Frontend — URL-е, ки Next.js дар terminal нишон медиҳад (масалан http://localhost:3000 ё http://localhost:3001). Express — http://localhost:4000. Дар http://localhost:4000/api/health бояд `{"status":"ok"}` бинӣ. Барои пайгирии код аз [саҳифаи аввал](frontend/app/page.tsx) ва [сервер](backend/src/server.js) сар кун.
 
 Пеш аз Auth аз [намунаи backend](backend/.env.example) файли `backend/.env` соз ва JWT secret-и локалӣ мон. Агар адреси API дигар шавад, аз [намунаи frontend](frontend/.env.example) файли `frontend/.env.local` соз. Файлҳои дорои secret ба Git намедароянд.
 
