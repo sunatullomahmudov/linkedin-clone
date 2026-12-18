@@ -2,6 +2,7 @@
 
 Лоиҳаи таълимӣ барои 3 нафар. Next.js (TypeScript, Tailwind CSS) барои frontend, Express (JavaScript) барои API ва JSON барои нигоҳдории маълумот.
 
+- [Дастури даста](TEAM.md)
 - [ТЗ](TZ.md)
 - [Dev 1 — Setup, Auth, Profile, Network, Search](dev1.md)
 - [Dev 2 — Feed, Notifications](dev2.md)
