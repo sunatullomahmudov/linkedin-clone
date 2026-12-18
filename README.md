@@ -1,0 +1,63 @@
+# LinkedIn Clone
+
+Лоиҳаи таълимӣ барои 3 нафар. Next.js (TypeScript, Tailwind CSS) барои frontend, Express (JavaScript) барои API ва JSON барои нигоҳдории маълумот.
+
+- [ТЗ](TZ.md)
+- [Dev 1 — Setup, Auth, Profile, Network, Search](dev1.md)
+- [Dev 2 — Feed, Notifications](dev2.md)
+- [Dev 3 — Companies, Jobs, Messaging](dev3.md)
+
+## Запуск
+
+Node.js 24 LTS ва npm. Фармонҳо барои Git Bash, аз решаи repo. Ҳар қисм terminal-и худаша дорад.
+
+```bash
+cd backend
+npm ci
+npm run dev
+```
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Frontend — http://localhost:3000. Express — http://localhost:4000. Дар http://localhost:4000/api/health бояд `{"status":"ok"}` бинӣ. Барои пайгирии код аз [саҳифаи аввал](frontend/app/page.tsx) ва [сервер](backend/src/server.js) сар кун.
+
+Пеш аз Auth аз [намунаи backend](backend/.env.example) файли `backend/.env` соз ва JWT secret-и локалӣ мон. Агар адреси API дигар шавад, аз [намунаи frontend](frontend/.env.example) файли `frontend/.env.local` соз. Файлҳои дорои secret ба Git намедароянд.
+
+## Git барои се нафар
+
+Ҳар задача аз `main`-и нав сар мешавад. Мисол барои Auth:
+
+```bash
+git switch main
+git pull
+git switch -c feature/auth
+# Пас аз кор ва санҷиш
+git status
+git add frontend/app backend/src
+git commit -m "feat: add authentication"
+git push -u origin feature/auth
+```
+
+Ба PR навис чӣ сохтӣ, чӣ хел санҷидӣ ва чӣ натиҷа гирифтӣ. Як ҳамкор PR-ро мебинад, баъд ба `main` merge мекунед. Пеш аз задачаи нав `main`-ро боз pull кунед. ТЗ барои ҳар нафар ҳадди ақал 10 commit мехоҳад.
+
+Пеш аз PR муаллиф бояд тавонад роҳи як амали воқеиро фаҳмонад — клик, request, санҷиши иҷозат, сабти маълумот ва натиҷаи UI. AI барои подсказка, фаҳмондан ва review.
+
+
+## Бори аввал ба GitHub
+
+Аз решаи repo, баъди сохтани repo-и холӣ дар GitHub:
+
+```bash
+git status --short
+git add .
+git diff --cached --name-only
+git commit -m "chore: set up project"
+git remote add origin URL_OF_YOUR_REPO
+git push -u origin main
+```
+
+Ба ҷойи `URL_OF_YOUR_REPO` URL-и repo-ро мон. Пеш аз commit рӯйхати файлҳоро бин. Lockfile ва `.env.example` бояд дар рӯйхат бошанд. Баъд ду ҳамкорро ба repo даъват кун ва ба онҳо ҳамин README-ро диҳ.
