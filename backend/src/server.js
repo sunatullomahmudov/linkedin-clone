@@ -1,6 +1,7 @@
 import cors from "cors";
 import express from "express";
 import authRouter from "./routes/auth.js";
+import connectionsRouter from "./routes/connections.js";
 import usersRouter from "./routes/users.js";
 
 const app = express();
@@ -20,6 +21,7 @@ app.get("/api/health", (_request, response) => {
 });
 
 app.use("/api/auth", authRouter);
+app.use("/api/connections", connectionsRouter);
 app.use("/api/users", usersRouter);
 
 app.use((error, _request, response, _next) => {
