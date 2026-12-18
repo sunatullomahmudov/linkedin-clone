@@ -9,6 +9,7 @@ import Shell,{button,input,Avatar,Icon} from "./Shell";
 function Chat({user}:{user:User}) {
   const query=useSearchParams(),client=useQueryClient(),[selected,setSelected]=useState(query.get("userId")??""),[text,setText]=useState(""),[typing,setTyping]=useState(false),[actionError,setError]=useState(""),[connected,setConnected]=useState(socket.connected);
   const timer=useRef<ReturnType<typeof setTimeout>|null>(null),remoteTimer=useRef<ReturnType<typeof setTimeout>|null>(null),end=useRef<HTMLDivElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const list=useQuery({queryKey:["conversations",user.id],queryFn:()=>request<Conversation[]>("/conversations")});
   const history=useQuery({queryKey:["messages",user.id,selected],queryFn:()=>request<Message[]>("/conversations/"+selected+"/messages"),enabled:Boolean(selected)});
   const conversations=list.data??[],messages=history.data;
@@ -45,11 +46,20 @@ function Chat({user}:{user:User}) {
   const time=(value:string)=>new Date(value).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
   return <div>
     {error&&<p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
-    <div className="grid min-h-[760px] overflow-hidden rounded-[16px] border border-[#E2E6EC] bg-white shadow-sm md:grid-cols-12">
+    <div className="grid overflow-hidden rounded-[16px] border border-[#E2E6EC] bg-white shadow-sm md:min-h-[760px] md:grid-cols-12">
       <aside className={(mobileThread?"hidden md:flex":"flex")+" flex-col border-[#E2E6EC] md:col-span-4 md:border-r"}>
-        <div className="flex items-center justify-between border-b border-[#E2E6EC] px-5 py-4"><h1 className="text-[17px] leading-6 font-semibold">Messaging</h1><span title={connected?"Connected":"Reconnecting"} className="flex items-center gap-1.5 text-[12px] text-[#525866]"><span className={"h-2 w-2 rounded-full "+(connected?"bg-[#057642]":"bg-[#9A5B13]")}/>{connected?"Connected":"Reconnecting"}</span></div>
+        <div className="flex items-center justify-between border-b border-[#E2E6EC] px-5 py-4">
+          <h1 className="text-[17px] leading-6 font-semibold">Messaging</h1>
+          <div className="flex items-center gap-2">
+            {!connected && <span role="status" className="text-xs text-[#525866]">Reconnecting…</span>}
+            <button type="button" aria-label="New message" onClick={() => { setUnreadOnly(false); setSearch(""); searchInput.current?.focus(); }}
+              className="grid size-9 place-items-center rounded-full text-[#0A66C2] hover:bg-[#EBF3FC]">
+              <Icon name="edit_square" size={20} />
+            </button>
+          </div>
+        </div>
         <div className="flex flex-col gap-2 border-b border-[#E2E6EC] p-4">
-          <label className="relative flex items-center"><span className="absolute left-3 text-[#525866]"><Icon name="search" size={18}/></span><input type="search" aria-label="Search messages" placeholder="Search messages" value={search} onChange={e=>setSearch(e.target.value)} className={input+" py-1.5 pl-9"}/></label>
+          <label className="relative flex items-center"><span className="pointer-events-none absolute left-3 text-[#525866]"><Icon name="search" size={18}/></span><input ref={searchInput} type="search" aria-label="Search messages" placeholder="Search messages" value={search} onChange={e=>setSearch(e.target.value)} className="w-full rounded-full border border-transparent bg-[#EFF2F6] py-2 pr-4 pl-9 text-sm outline-none focus:border-[#0A66C2] focus:bg-white"/></label>
           <div className="flex items-center gap-1">{[false,true].map(flag=><button type="button" key={String(flag)} aria-pressed={unreadOnly===flag} onClick={()=>setUnreadOnly(flag)} className={"rounded-full border px-3 py-1 text-[12px] leading-4 font-medium "+(unreadOnly===flag?"border-[#0A66C2] bg-[#0A66C2] text-white":"border-[#E2E6EC] bg-white")}>{flag?"Unread ("+conversations.filter(c=>c.unread>0).length+")":"Focused"}</button>)}</div>
         </div>
         <ul className="flex-1 divide-y divide-[#E2E6EC]">

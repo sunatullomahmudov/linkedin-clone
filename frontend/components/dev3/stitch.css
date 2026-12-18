@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
-
 .dev3 {
   font-family: "Inter", Arial, sans-serif;
   background: #F4F6F8;
@@ -19,7 +17,7 @@
 .dev3[data-theme="dark"] :is([class~="text-[#525866]"],[class~="text-slate-500"]) { color: #ADB9C9; }
 .dev3[data-theme="dark"] :is([class~="text-[#004182]"],[class~="text-[#24344D]"],[class~="text-[#0A66C2]"]) { color: #90C2FC; }
 .dev3[data-theme="dark"] :is([class~="text-[#191C21]"],[class~="hover:text-[#191C21]"]:hover) { color: #F4F6F8; }
-.dev3[data-theme="dark"] :is([class~="border-[#E2E6EC]"],[class~="border-[#E6F4EC]"]) { border-color: #414957; }
+.dev3[data-theme="dark"] :is([class~="border-[#E2E6EC]"],[class~="border-[#E6F4EC]"],[class~="border-slate-200"]) { border-color: #414957; }
 .dev3[data-theme="dark"] [class~="divide-[#E2E6EC]"] > * + * { border-color: #414957; }
 .dev3[data-theme="dark"] :is([class~="bg-red-50"],[class~="bg-[#FFDAD6]"]) { background-color: #532B2D; color: #FFDAD6; }
 .dev3[data-theme="dark"] [class~="bg-[#E6F4EC]"] { background-color: #143E2D; color:#A6EDCB; }

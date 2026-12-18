@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { getSocketServer } from "../socket.js";
 import { updateData } from "./db.js";
+import { allowsNotification } from "../services/preferences.js";
 
 export async function createNotification(userId, type, fromUserId, entityId) {
   if (userId === fromUserId) return;
@@ -10,6 +11,7 @@ export async function createNotification(userId, type, fromUserId, entityId) {
   };
 
   try {
+    if (!(await allowsNotification(userId, type))) return;
     await updateData("notifications.json", (rows) => { rows.push(notification); });
     getSocketServer()?.to(userId).emit("notification:new", notification);
   } catch (error) {

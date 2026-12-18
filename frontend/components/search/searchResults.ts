@@ -12,6 +12,7 @@ export type SearchResult = {
   title: string;
   subtitle: string;
   authorId?: string;
+  avatarUrl?: string;
 };
 
 export function resultHref(result: SearchResult) {

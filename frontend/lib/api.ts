@@ -4,6 +4,9 @@ export type User = {
   lastName: string;
   email: string;
   role: "user" | "recruiter";
+  avatarUrl?: string;
+  coverUrl?: string;
+  headline?: string;
 };
 
 export type Session = { token: string; user: User };

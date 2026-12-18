@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api";
 import { authHeaders, errorText, useSession } from "@/lib/session";
 import MemberHeader from "@/components/MemberHeader";
+import { MemberSurface } from "@/components/dev3/Shell";
 import FollowButton from "@/components/network/FollowButton";
 import { imageUrl } from "@/components/network/Person";
 import ProfileActivity from "./ProfileActivity";
@@ -65,22 +66,23 @@ export default function ProfilePage({ id, showActivity }: { id: string; showActi
   }
 
   return (
-    <div className="min-h-screen bg-[#f4f6f8] text-[#191c21]">
-      {session && <MemberHeader userId={session.user.id} token={session.token} />}
-      <main className="mx-auto max-w-[1200px] px-4 py-6">
+    <MemberSurface>
+      {session && <MemberHeader user={session.user} token={session.token} />}
+      <main className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6">
         {(error || sessionError) && <p role="alert">{error || sessionError}</p>}
         {!profile && !error && !sessionError && <p role="status">Loading profile…</p>}
 
         {profile && token && viewerId && (
-          <div className="max-w-[760px] space-y-4">
+          <div className="grid items-start gap-6 lg:grid-cols-12">
+          <div className="min-w-0 space-y-4 lg:col-span-8">
             <nav aria-label="Profile sections" className="flex gap-2 text-sm font-semibold">
               <Link href={`/profile/${encodeURIComponent(id)}`} aria-current={!showActivity ? "page" : undefined} className="rounded-full border border-slate-200 bg-white px-4 py-1.5 aria-[current=page]:border-[#0a66c2] aria-[current=page]:text-[#0a66c2]">Profile</Link>
               <Link href={`/profile/${encodeURIComponent(id)}?tab=activity`} aria-current={showActivity ? "page" : undefined} className="rounded-full border border-slate-200 bg-white px-4 py-1.5 aria-[current=page]:border-[#0a66c2] aria-[current=page]:text-[#0a66c2]">Activity</Link>
             </nav>
             {showActivity ? <ProfileActivity id={profile.id} token={token} isOwner={false} /> : <>
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                <div className="relative h-28 bg-[#ebf3fc] sm:h-48">
-                  {profile.coverUrl && <Image src={imageUrl(profile.coverUrl)} alt="" fill unoptimized className="object-cover" />}
+                <div className="relative h-32 bg-[#EBF3FC] sm:h-48">
+                  <Image src={profile.coverUrl ? imageUrl(profile.coverUrl) : "/dev3/company-cover.png"} alt="" fill unoptimized={Boolean(profile.coverUrl)} sizes="(max-width: 1024px) 100vw, 760px" className="object-cover" />
                 </div>
 
                 <div className="px-4 pb-6 sm:px-6">
@@ -129,8 +131,21 @@ export default function ProfilePage({ id, showActivity }: { id: string; showActi
               {editor && <ProfileEditor mode={editor} profile={profile} onClose={() => setEditor(null)} onSave={saveProfile} />}
             </>}
           </div>
+          {!showActivity && isOwner && <aside className="hidden rounded-2xl border border-[#E2E6EC] bg-white p-5 shadow-sm lg:sticky lg:top-20 lg:col-span-4 lg:block">
+            <div className="border-b border-[#E2E6EC] pb-4">
+              <h2 className="text-[17px] font-semibold">Profile language</h2>
+              <p className="mt-1 text-[13px] text-[#525866]">English</p>
+            </div>
+            <div className="pt-4">
+              <h2 className="text-[17px] font-semibold">Profile URL</h2>
+              <Link href={`/profile/${encodeURIComponent(profile.id)}`} className="mt-1 block break-all text-[13px] text-[#0A66C2] hover:underline">
+                /profile/{profile.id}
+              </Link>
+            </div>
+          </aside>}
+          </div>
         )}
       </main>
-    </div>
+    </MemberSurface>
   );
 }

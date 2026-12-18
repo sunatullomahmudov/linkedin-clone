@@ -35,24 +35,27 @@ export default function SearchBox({ token, initialQuery = "" }: { token: string;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!query.trim()) return;
     setIsOpen(false);
-    router.push(`/search?q=${encodeURIComponent(query.trim())}`);
+    const value = query.trim();
+    router.push(value ? `/search?q=${encodeURIComponent(value)}` : "/search");
   }
 
   return (
-    <form className="relative order-last min-w-0 basis-full sm:order-none sm:max-w-80 sm:flex-1" role="search" onSubmit={submit} onBlur={(event) => {
+    <form className="relative min-w-0 flex-1" role="search" onSubmit={submit} onBlur={(event) => {
       if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false);
     }}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.75" className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-[#525866]">
+        <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" />
+      </svg>
       <input
         type="search"
         aria-label="Search LinkedIn"
-        placeholder="Search"
+        placeholder="Search people, jobs, posts..."
         value={query}
         onChange={(event) => { setQuery(event.target.value); setSuggestions([]); }}
         onFocus={() => setIsOpen(true)}
         onKeyDown={(event) => { if (event.key === "Escape") setIsOpen(false); }}
-        className="w-full rounded-lg border border-slate-200 bg-[#f4f6f8] px-3 py-2 text-sm"
+        className="w-full rounded-full border border-transparent bg-[#EFF2F6] py-2 pr-4 pl-10 text-sm outline-none focus:border-[#0A66C2] focus:bg-white"
       />
       {isOpen && query.trim() && suggestions.length > 0 && (
         <ul className="absolute inset-x-0 top-full z-20 mt-1 rounded-xl border border-slate-200 bg-white py-1 shadow-sm">

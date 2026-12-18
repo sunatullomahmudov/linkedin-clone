@@ -16,6 +16,8 @@ import searchRouter from "./routes/search.js";
 import uploadsRouter from "./routes/uploads.js";
 import postsRouter from "./routes/posts.js";
 import notificationsRouter from "./routes/notifications.js";
+import communityRouter from "./routes/community.js";
+import preferencesRouter from "./routes/preferences.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
@@ -46,6 +48,8 @@ app.use("/api/search", searchRouter);
 app.use("/api/upload", uploadsRouter);
 app.use("/api/posts", postsRouter);
 app.use("/api/notifications", notificationsRouter);
+app.use("/api/community", communityRouter);
+app.use("/api/preferences", preferencesRouter);
 app.use("/uploads/images", express.static(join(process.cwd(), "uploads", "images"), { setHeaders: (response) => response.setHeader("X-Content-Type-Options", "nosniff") }));
 
 app.use((error, _request, response, _next) => {

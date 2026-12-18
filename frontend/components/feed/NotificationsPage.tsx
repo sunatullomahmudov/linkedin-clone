@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { request } from "@/lib/dev3-api";
 import type { PersonSummary } from "@/components/network/Person";
-import Shell, { Avatar, panel, secondary } from "@/components/dev3/Shell";
+import Shell, { Avatar, panel } from "@/components/dev3/Shell";
 
 type Notice = {
   id: string;
@@ -20,6 +20,15 @@ type Notice = {
 
 export type NotificationList = { items: Notice[]; unread: number };
 
+const filters = {
+  All: [],
+  Unread: [],
+  "My posts": ["reaction", "comment", "repost"],
+  Mentions: ["mention"],
+  Jobs: ["application", "application_status"],
+};
+type Filter = keyof typeof filters;
+
 const labels: Record<string, string> = {
   reaction: "reacted to your post.",
   comment: "commented on a post.",
@@ -31,11 +40,12 @@ const labels: Record<string, string> = {
   endorsement: "endorsed your skill.",
   application: "applied for your job.",
   application_status: "updated your application.",
+  mention: "mentioned you in a comment.",
 };
 
 function noticePath(item: Notice) {
   const id = encodeURIComponent(item.entityId);
-  if (["reaction", "comment", "repost"].includes(item.type)) return `/posts/${id}`;
+  if (["reaction", "comment", "repost", "mention"].includes(item.type)) return `/posts/${id}`;
   if (item.type === "connection_request") return "/network#invitations";
   if (item.type === "connection_accepted") return "/network#connections";
   if (item.type === "company_follow") return `/companies/${id}`;
@@ -47,12 +57,16 @@ function noticePath(item: Notice) {
 function Notices({ userId }: { userId: string }) {
   const client = useQueryClient();
   const router = useRouter();
-  const [onlyUnread, setOnlyUnread] = useState(false);
+  const [filter, setFilter] = useState<Filter>("All");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
   const key = ["notifications", userId];
   const { data, isLoading, error } = useQuery({ queryKey: key, queryFn: () => request<NotificationList>("/notifications") });
-  const items = data?.items.filter((item) => !onlyUnread || !item.read) ?? [];
+  const items = data?.items.filter((item) => {
+    if (filter === "All") return true;
+    if (filter === "Unread") return !item.read;
+    return filters[filter].includes(item.type);
+  }) ?? [];
 
   async function mark(id?: string) {
     setBusy(true);
@@ -70,38 +84,60 @@ function Notices({ userId }: { userId: string }) {
   }
 
   return (
-    <section className={panel + " mx-auto max-w-[760px] space-y-4"}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Notifications</h1>
-        <button type="button" className={secondary} disabled={busy || !data?.unread} onClick={() => void mark()}>Mark all as read</button>
-      </div>
-      <div className="flex gap-2">
-        <button type="button" className={secondary} aria-pressed={!onlyUnread} onClick={() => setOnlyUnread(false)}>All</button>
-        <button type="button" className={secondary} aria-pressed={onlyUnread} onClick={() => setOnlyUnread(true)}>Unread ({data?.unread ?? 0})</button>
-      </div>
-      {isLoading && <p role="status">Loading notifications…</p>}
-      {(error || failure) && <p role="alert" className="text-red-700">{failure || error?.message}</p>}
-      {data && !items.length && <p className="py-4 text-[#525866]">{onlyUnread ? "No unread notifications." : "No notifications yet."}</p>}
-      <ul className="divide-y divide-[#E2E6EC]">
-        {items.map((item) => (
-          <li key={item.id} className={"py-2 " + (item.read ? "" : "bg-[#EBF3FC]")}>
-            <Link href={noticePath(item)} className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-[#F8FAFC]" onClick={(event) => {
-              if (item.read || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-              event.preventDefault();
-              if (!busy) void mark(item.id).then((updated) => { if (updated) router.push(noticePath(item)); });
-            }}>
-              {item.actor && <Avatar person={item.actor} size={40} />}
-              <span className="min-w-0 break-words">
-                <strong>{item.actor ? `${item.actor.firstName} ${item.actor.lastName}` : "Someone"}</strong>{" "}
-                {labels[item.type] ?? "sent an update."}
-                <time className="mt-1 block text-sm text-[#525866]" dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleDateString()}</time>
-              </span>
-              {!item.read && <span className="ml-auto size-2 shrink-0 rounded-full bg-[#0A66C2]" aria-label="Unread" />}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="grid items-start gap-6 lg:grid-cols-12">
+      <aside className={panel + " hidden lg:sticky lg:top-20 lg:col-span-3 lg:block"}>
+        <h2 className="font-semibold">Manage your notifications</h2>
+        {data && <p className="mt-2 text-[13px] leading-[18px] text-[#525866]">You have {data.unread} unread {data.unread === 1 ? "alert" : "alerts"} across posts, jobs, and network activity.</p>}
+        <Link href="/settings?tab=notifications" className="mt-2 inline-block font-semibold text-[#0A66C2] hover:underline">View settings</Link>
+      </aside>
+      <section className="min-w-0 space-y-4 lg:col-span-6">
+        <h1 className="text-2xl font-semibold lg:sr-only">Notifications</h1>
+        <Link href="/settings?tab=notifications" className="inline-block font-semibold text-[#0A66C2] hover:underline lg:hidden">View settings</Link>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E2E6EC] bg-white p-4 shadow-sm">
+          <div aria-label="Notification filters" role="group" className="flex flex-wrap gap-1">
+            {(Object.keys(filters) as Filter[]).map((name) => (
+              <button key={name} type="button" aria-pressed={filter === name} onClick={() => setFilter(name)}
+                className="rounded-full border border-[#E2E6EC] px-3.5 py-1.5 text-[13px] font-semibold hover:bg-[#F8FAFC] aria-pressed:border-[#0A66C2] aria-pressed:bg-[#0A66C2] aria-pressed:text-white">
+                {name}{name === "Unread" && ` (${data?.unread ?? 0})`}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="shrink-0 text-xs font-semibold text-[#0A66C2] hover:underline disabled:opacity-50" disabled={busy || !data?.unread} onClick={() => void mark()}>Mark all read</button>
+        </div>
+        {isLoading && <p role="status">Loading notifications…</p>}
+        {(error || failure) && <p role="alert" className="text-red-700">{failure || error?.message}</p>}
+        {data && !items.length && <p className={panel + " text-[#525866]"}>{filter === "All" ? "No notifications yet." : "No notifications match this filter."}</p>}
+        {items.length > 0 && <ul className="divide-y divide-[#E2E6EC] overflow-hidden rounded-2xl border border-[#E2E6EC] bg-white shadow-sm">
+          {items.map((item) => (
+            <li key={item.id} className={item.read ? "hover:bg-[#F8FAFC]" : "bg-[#EBF3FC]"}>
+              <Link href={noticePath(item)} className="flex items-start gap-3 px-3 py-4 sm:gap-4 sm:px-5" onClick={(event) => {
+                if (item.read || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                if (!busy) void mark(item.id).then((updated) => { if (updated) router.push(noticePath(item)); });
+              }}>
+                <span className={`mt-4 size-2.5 shrink-0 rounded-full ${item.read ? "" : "bg-[#0A66C2]"}`} aria-label={item.read ? undefined : "Unread"} />
+                {item.actor && <Avatar person={item.actor} size={48} />}
+                <span className="min-w-0 flex-1 break-words text-pretty">
+                  <strong className="font-semibold">{item.actor ? `${item.actor.firstName} ${item.actor.lastName}` : "Someone"}</strong>{" "}
+                  {labels[item.type] ?? "sent an update."}
+                  <time className="mt-1 block text-[13px] text-[#525866] tabular-nums" dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleDateString()}</time>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>}
+      </section>
+      {data && <aside className={panel + " hidden lg:sticky lg:top-20 lg:col-span-3 lg:block"}>
+        <h2 className="font-semibold">Notifications by category</h2>
+        <dl className="mt-2 space-y-2 text-sm text-[#525866]">
+          {(["My posts", "Mentions", "Jobs"] as const).map((name) => (
+            <div key={name} className="flex justify-between gap-2 border-b border-[#E2E6EC] py-1.5 last:border-0">
+              <dt>{name}</dt><dd>{data.items.filter((item) => filters[name].includes(item.type)).length}</dd>
+            </div>
+          ))}
+        </dl>
+      </aside>}
+    </div>
   );
 }
 

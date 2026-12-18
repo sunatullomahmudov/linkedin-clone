@@ -10,6 +10,15 @@ export type Comment = {
   parentId: string | null;
 };
 
+export type Poll = {
+  question: string;
+  options: { id: string; label: string; votes: number }[];
+  closesAt: string;
+  closed: boolean;
+  votedOptionId: string | null;
+  totalVotes: number;
+};
+
 export type Post = {
   id: string;
   authorId: string;
@@ -20,6 +29,7 @@ export type Post = {
   createdAt: string;
   repostId: string | null;
   original: Post | null;
+  poll?: Poll | null;
   isSaved: boolean;
   myReaction: Reaction | null;
   reactionCounts: Record<Reaction, number>;

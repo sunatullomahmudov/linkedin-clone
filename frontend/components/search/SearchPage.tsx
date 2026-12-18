@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api";
 import { authHeaders, errorText, useSession } from "@/lib/session";
 import MemberHeader from "@/components/MemberHeader";
+import { Icon, MemberSurface } from "@/components/dev3/Shell";
+import { imageUrl } from "@/components/network/Person";
 import FollowButton from "@/components/network/FollowButton";
 import { resultHref, searchTabs, type SearchResult, type SearchType } from "./searchResults";
 
-export default function SearchPage({ query, type }: { query: string; type: SearchType }) {
+export default function SearchPage({ query, type }: { query: string; type: SearchType | "all" }) {
   const { session, error: sessionError } = useSession();
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [error, setError] = useState("");
@@ -17,7 +20,8 @@ export default function SearchPage({ query, type }: { query: string; type: Searc
   useEffect(() => {
     if (!token || !query) return;
     const controller = new AbortController();
-    const params = new URLSearchParams({ q: query, type });
+    const params = new URLSearchParams({ q: query });
+    if (type !== "all") params.set("type", type);
     apiRequest<SearchResult[]>(`/search?${params}`, {
       headers: authHeaders(token),
       signal: controller.signal,
@@ -29,41 +33,64 @@ export default function SearchPage({ query, type }: { query: string; type: Searc
     return () => controller.abort();
   }, [query, token, type]);
 
+  const filterHref = (category: SearchType | "all") => `/search?q=${encodeURIComponent(query)}${category === "all" ? "" : `&type=${category}`}`;
+  const groups = searchTabs.filter((tab) => type === "all" || type === tab.type);
+
   return (
-    <div className="min-h-screen bg-[#f4f6f8] text-[#191c21]">
-      {session && <MemberHeader token={session.token} userId={session.user.id} query={query} />}
-      <main className="mx-auto max-w-[1200px] px-4 py-6">
-        <div className="max-w-[760px] rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
-          <h1 className="text-xl font-semibold">Search results</h1>
-          <nav aria-label="Search filters" className="mt-4 flex flex-wrap gap-2">
-            {searchTabs.map((tab) => (
-              <Link key={tab.type} aria-current={tab.type === type ? "page" : undefined} href={`/search?q=${encodeURIComponent(query)}&type=${tab.type}`}
-                className={`rounded-full border px-4 py-1.5 text-sm font-medium ${tab.type === type ? "border-[#0a66c2] bg-[#0a66c2] text-white" : "border-slate-200"}`}>
+    <MemberSurface>
+      {session && <MemberHeader token={session.token} user={session.user} query={query} />}
+      <div className="border-b border-[#E2E6EC] bg-white">
+          <nav aria-label="Search filters" className="mx-auto flex max-w-[1200px] flex-wrap gap-2 px-4 py-3 sm:px-6">
+            {[{ type: "all", label: "All" } as const, ...searchTabs].map((tab) => (
+              <Link key={tab.type} aria-current={tab.type === type ? "page" : undefined} href={filterHref(tab.type)}
+                className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold ${tab.type === type ? "border-[#0A66C2] bg-[#0A66C2] text-white" : "border-[#E2E6EC] hover:bg-[#F8FAFC]"}`}>
                 {tab.label}
               </Link>
             ))}
           </nav>
-
+      </div>
+      <main className="mx-auto grid max-w-[1200px] items-start gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
+        <div className="min-w-0 space-y-4 lg:col-span-8">
+          <h1 className="sr-only">Search results</h1>
           {(sessionError || error) && <p role="alert" className="mt-4 text-red-700">{sessionError || error}</p>}
           {!query && <p className="mt-4 text-sm text-[#525866]">Enter a search term.</p>}
           {query && !results && !error && !sessionError && <p role="status" className="mt-4">Searching…</p>}
           {results?.length === 0 && <p className="mt-4 text-sm text-[#525866]">No matching results.</p>}
-          {results && <ul className="mt-4 divide-y divide-slate-200">
-            {results.map((result) => {
+          {results && groups.map((group) => {
+            const matches = results.filter((result) => result.type === group.type);
+            if (!matches.length) return null;
+            return <section key={group.type} className="rounded-2xl border border-[#E2E6EC] bg-white p-5 shadow-sm sm:p-6">
+            <h2 className="text-[20px] font-semibold">{group.label}</h2>
+            <ul className="mt-3 divide-y divide-[#E2E6EC]">
+            {(type === "all" ? matches.slice(0, 3) : matches).map((result) => {
               const href = resultHref(result);
               return (
-                <li key={result.id} className="flex flex-wrap items-start justify-between gap-3 py-4">
-                  <div className="min-w-0 max-w-full break-words">
-                    {href ? <Link href={href} className="font-semibold hover:underline">{result.title}</Link> : <p className="font-semibold">{result.title}</p>}
-                    {result.subtitle && <p className="mt-1 text-sm text-[#525866]">{result.subtitle}</p>}
+                <li key={result.id} className="flex items-start gap-4 py-4">
+                  <div className={`relative grid size-14 shrink-0 place-items-center overflow-hidden border border-[#E2E6EC] bg-[#E8EEF7] font-semibold text-[#24344D] ${result.type === "people" ? "rounded-full" : "rounded-xl"}`}>
+                    {result.avatarUrl ? <Image src={imageUrl(result.avatarUrl)} fill sizes="56px" unoptimized alt="" className="object-cover" /> : <Icon name={result.type === "people" ? "group" : result.type === "jobs" ? "work" : result.type === "companies" ? "domain" : "description"} />}
                   </div>
-                  {result.type === "companies" && token && <FollowButton token={token} type="company" id={result.id} />}
+                  <div className="min-w-0 flex-1 break-words">
+                    {href ? <Link href={href} className="font-semibold hover:underline">{result.title}</Link> : <p className="font-semibold">{result.title}</p>}
+                    {result.subtitle && <p className="mt-1 line-clamp-2 text-sm text-[#525866]">{result.subtitle}</p>}
+                    {result.type === "companies" && token && <div className="mt-2"><FollowButton token={token} type="company" id={result.id} /></div>}
+                  </div>
                 </li>
               );
             })}
-          </ul>}
+            </ul>
+            {type === "all" && <Link href={filterHref(group.type)} className="block border-t border-[#E2E6EC] pt-3 text-center font-semibold text-[#0A66C2] hover:underline">See all {group.label.toLowerCase()} results</Link>}
+            </section>;
+          })}
         </div>
+        {query && <aside className="hidden rounded-2xl border border-[#E2E6EC] bg-white p-5 shadow-sm lg:sticky lg:top-20 lg:col-span-4 lg:block">
+          <h2 className="text-[17px] font-semibold">Related searches</h2>
+          <ul className="mt-2 space-y-1">
+            {searchTabs.filter((tab) => tab.type !== type).map((tab) => (
+              <li key={tab.type}><Link href={filterHref(tab.type)} className="flex items-center gap-2 rounded-lg p-2 text-[#525866] hover:bg-[#F8FAFC]"><Icon name="search" size={18} />{query} · {tab.label}</Link></li>
+            ))}
+          </ul>
+        </aside>}
       </main>
-    </div>
+    </MemberSurface>
   );
 }

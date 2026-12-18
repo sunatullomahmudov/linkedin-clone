@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readData, updateData } from "../utils/db.js";
 import { personSummary } from "./social.js";
 import { createNotification } from "../utils/createNotification.js";
+import { canPostInGroup } from "./community.js";
 
 const file = "posts.json";
 const reactions = ["like", "celebrate", "support", "love", "insightful", "funny"];
@@ -32,6 +33,38 @@ function tags(text) {
   return [...new Set([...text.matchAll(/#([\p{L}\p{N}_]+)/gu)].map((match) => match[1].toLowerCase()))];
 }
 
+function createPoll(body) {
+  if (body == null) return null;
+  const question = cleanText(body.question);
+  const labels = Array.isArray(body.options) ? body.options.map(cleanText) : [];
+  const days = body.days;
+  if (!question || question.length > 140 || labels.length < 2 || labels.length > 4 ||
+    labels.some((label) => !label || label.length > 30) ||
+    new Set(labels.map((label) => label.toLowerCase())).size !== labels.length ||
+    ![1, 3, 7, 14].includes(days)) {
+    fail(400, "Enter a question, 2 to 4 unique options, and a valid duration.");
+  }
+  return {
+    question,
+    options: labels.map((label) => ({ id: randomUUID(), label })),
+    closesAt: new Date(Date.now() + days * 86_400_000).toISOString(),
+    votes: [],
+  };
+}
+
+function pollView(poll, viewerId) {
+  if (!poll) return null;
+  const { question, options, closesAt, votes } = poll;
+  return {
+    question, closesAt, closed: Date.parse(closesAt) <= Date.now(),
+    votedOptionId: votes.find((vote) => vote.userId === viewerId)?.optionId ?? null,
+    totalVotes: votes.length,
+    options: options.map((option) => ({
+      ...option, votes: votes.filter((vote) => vote.optionId === option.id).length,
+    })),
+  };
+}
+
 function authorMap(users) {
   return new Map(users.map((user) => [user.id, personSummary(user)]));
 }
@@ -50,6 +83,8 @@ function postView(post, viewerId, authors, byId, includeOriginal = true) {
     createdAt: post.createdAt,
     repostId: post.repostId ?? null,
     original: original ? postView(original, viewerId, authors, byId, false) : null,
+    poll: pollView(post.poll, viewerId),
+    groupId: post.groupId ?? null,
     isSaved: (post.savedBy ?? []).includes(viewerId),
     myReaction: postReactions.find((item) => item.userId === viewerId)?.type ?? null,
     reactionCounts: Object.fromEntries(reactions.map((type) => [type, postReactions.filter((item) => item.type === type).length])),
@@ -79,6 +114,8 @@ export async function listPosts(viewerId, query) {
   const limit = 10;
   const tag = cleanText(query.hashtag).replace(/^#/, "").toLowerCase();
   const filtered = posts.filter((post) => {
+    if (query.groupId && post.groupId !== query.groupId) return false;
+    if (!query.groupId && query.saved !== "true" && post.groupId) return false;
     if (query.saved === "true" && !(post.savedBy ?? []).includes(viewerId)) return false;
     if (query.filter === "network" && !people.has(post.authorId)) return false;
     return !tag || (post.hashtags ?? tags(post.text ?? post.content ?? "")).includes(tag);
@@ -94,8 +131,15 @@ export async function listPosts(viewerId, query) {
 export async function createPost(userId, body = {}) {
   const text = cleanText(body.text);
   const imageUrl = imagePath(body.imageUrl);
+  const poll = createPoll(body.poll);
+  if (poll && (imageUrl || body.repostId)) fail(400, "A poll cannot include an image or a repost.");
   if (text.length > 3000) fail(400, "Use at most 3000 characters.");
   const post = { id: randomUUID(), authorId: userId, text, imageUrl, hashtags: tags(text), createdAt: new Date().toISOString() };
+  if (body.groupId) {
+    if (!(await canPostInGroup(body.groupId, userId))) fail(403, "Join the group before posting.");
+    post.groupId = body.groupId;
+  }
+  if (poll) post.poll = poll;
   const original = await updateData(file, (posts) => {
     let source;
     if (body.repostId) {
@@ -104,7 +148,7 @@ export async function createPost(userId, body = {}) {
       post.repostId = source.id;
       post.hashtags = [...new Set([...post.hashtags, ...(source.hashtags ?? [])])];
     }
-    if (!text && !imageUrl && !source) fail(400, "Write something or add an image.");
+    if (!text && !imageUrl && !source && !poll) fail(400, "Write something, add an image, or create a poll.");
     posts.push(post);
     return source;
   });
@@ -119,11 +163,25 @@ export async function editPost(id, userId, body = {}) {
     const text = Object.hasOwn(body, "text") ? cleanText(body.text) : post.text ?? post.content ?? "";
     const imageUrl = Object.hasOwn(body, "imageUrl") ? imagePath(body.imageUrl) : post.imageUrl;
     if (text.length > 3000) fail(400, "Use at most 3000 characters.");
-    if (!text && !imageUrl && !post.repostId) fail(400, "Write something or add an image.");
+    if (post.poll && imageUrl) fail(400, "A poll cannot include an image.");
+    if (!text && !imageUrl && !post.repostId && !post.poll) fail(400, "Write something or add an image.");
     post.text = text;
     post.imageUrl = imageUrl ?? "";
     const source = posts.find((item) => item.id === post.repostId);
     post.hashtags = [...new Set([...tags(text), ...(source?.hashtags ?? [])])];
+  });
+  return getPost(id, userId);
+}
+
+export async function voteOnPoll(id, userId, optionId) {
+  await updateData(file, (posts) => {
+    const { poll } = postById(posts, id);
+    if (!poll) fail(404, "Poll not found.");
+    if (Date.parse(poll.closesAt) <= Date.now()) fail(409, "This poll has ended.");
+    if (!poll.options.some((option) => option.id === optionId)) fail(400, "Choose a poll option.");
+    const vote = poll.votes.find((item) => item.userId === userId);
+    if (vote && vote.optionId !== optionId) fail(409, "You already voted in this poll.");
+    if (!vote) poll.votes.push({ userId, optionId });
   });
   return getPost(id, userId);
 }

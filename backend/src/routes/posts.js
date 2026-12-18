@@ -10,6 +10,7 @@ router.get("/:id", posts.get);
 router.patch("/:id", posts.edit);
 router.delete("/:id", posts.remove);
 router.put("/:id/reaction", posts.react);
+router.put("/:id/poll/vote", posts.vote);
 router.post("/:id/comments", posts.comment);
 router.post("/:id/bookmark", posts.bookmark);
 
