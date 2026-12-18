@@ -1,4 +1,5 @@
 import { readData, updateData } from "../utils/db.js";
+import { personSummary } from "./social.js";
 
 const usersFile = "users.json";
 const editableFields = ["firstName", "lastName", "headline", "location", "about"];
@@ -28,10 +29,20 @@ export async function getProfile(id) {
   const user = users.find((item) => item.id === id);
   if (!user) throw profileError(404, "Profile not found.");
 
-  return profileOf(user);
+  const profile = profileOf(user);
+  const byId = new Map(users.map((item) => [item.id, item]));
+  profile.skills = profile.skills.map((skill) => ({
+    ...skill,
+    endorsedBy: skill.endorsedBy ?? [],
+    endorsers: (skill.endorsedBy ?? []).flatMap((endorserId) => {
+      const endorser = byId.get(endorserId);
+      return endorser ? [personSummary(endorser)] : [];
+    }),
+  }));
+  return profile;
 }
 
-export async function updateProfile(id, body) {
+export async function updateProfile(id, body, image = {}) {
   const changes = {};
 
   for (const field of editableFields) {
@@ -50,7 +61,7 @@ export async function updateProfile(id, body) {
     const user = users.find((item) => item.id === id);
     if (!user) throw profileError(404, "Profile not found.");
 
-    Object.assign(user, changes);
+    Object.assign(user, changes, image);
     return profileOf(user);
   });
 }

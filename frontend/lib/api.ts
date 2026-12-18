@@ -23,6 +23,6 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     const error = await response.json().catch(() => null);
     throw new ApiError(error?.message ?? "The request failed.", response.status);
   }
-  return response.json();
+  return response.status === 204 ? undefined as T : response.json();
 }
 
