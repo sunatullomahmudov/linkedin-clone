@@ -8,3 +8,22 @@
 4. **Search — `feature/search`.** Дар [frontend/app](frontend/app) `search/page.tsx` ва дар [backend/src](backend/src) `routes/search.js` соз. Header debounce-и 300ms, то 5 suggestion ва табҳои People, Posts, Jobs, Companies.
 5. Ҳар PR-ро бо санҷиши воқеӣ push кун. Дар ҳамон PR вақте файли номбаршуда сохта шуд, ба он ссылкаи мустақим илова кун.
 
+## Profile API
+
+Дар саҳифаи аввал **View profile**-ро пахш кун. Дар профили худ **Edit intro** ё **Edit about section**-ро кушо, тағйир деҳ ва пас аз Save саҳифаро refresh кун. [Саҳифаи Profile](frontend/app/profile/%5Bid%5D/page.tsx) · [Edit dialog](frontend/components/profile/ProfileEditor.tsx)
+
+[Routes](backend/src/routes/users.js) → [Controller](backend/src/controllers/users.js) → [Service](backend/src/services/users.js).
+
+- `GET /api/users/:id` — профилро бо ID мегирад. JWT лозим аст.
+- `PUT /api/users/me` — `firstName`, `lastName`, `headline`, `location` ва `about`-и корбари воридшударо иваз мекунад. Фақат майдонҳои фиристодаро тағйир медиҳад. Сервер ID-ро аз JWT мегирад.
+- Дар route-и recruiter аввал `requireAuth`, баъд `requireRole("recruiter")` гузор. [Middleware](backend/src/middleware/auth.js)
+
+## Connections API
+
+[Routes](backend/src/routes/connections.js) → [Controller](backend/src/controllers/connections.js) → [Service](backend/src/services/connections.js). Ҳамаи request-ҳо JWT талаб мекунанд.
+
+- `POST /api/connections/:userId` — ба корбар request мефиристад ва ID-и request-ро бармегардонад.
+- `GET /api/connections/requests` — request-ҳои даромада. `GET /api/connections/sent` — request-ҳои фиристода.
+- `PUT /api/connections/:id/accept` ё `PUT /api/connections/:id/decline` — танҳо қабулкунанда метавонад ҷавоб диҳад. `:id` ID-и request аст.
+- `GET /api/connections` — connection-ҳои қабулшуда. `DELETE /api/connections/:id` — фиристанда request-и pending-ро бекор мекунад ё ҳар яке аз ду тараф connection-и қабулшударо мебардорад.
+- Барои Messaging, дар `connections.json` сабтро бо `status: "accepted"` ва ID-и ҳар ду корбар (дар ҳар ду самт) санҷед. ID-и фиристандаро аз JWT гиред.
