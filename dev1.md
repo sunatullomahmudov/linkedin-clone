@@ -10,6 +10,8 @@
 
 ## Profile API
 
+Дар саҳифаи аввал **View profile**-ро пахш кун. Дар профили худ **Edit intro** ё **Edit about section**-ро кушо, тағйир деҳ ва пас аз Save саҳифаро refresh кун. [Саҳифаи Profile](frontend/app/profile/%5Bid%5D/page.tsx) · [Edit dialog](frontend/components/profile/ProfileEditor.tsx)
+
 [Routes](backend/src/routes/users.js) → [Controller](backend/src/controllers/users.js) → [Service](backend/src/services/users.js).
 
 - `GET /api/users/:id` — профилро бо ID мегирад. JWT лозим аст.

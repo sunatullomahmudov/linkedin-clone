@@ -50,7 +50,10 @@ export default function SessionStatus() {
     return (
       <section className="mt-4">
         <p>Signed in as {user.firstName} {user.lastName} ({user.role})</p>
-        <button className="mt-2 underline" onClick={logout}>Sign out</button>
+        <div className="mt-2 flex gap-4">
+          <Link className="underline" href={`/profile/${user.id}`}>View profile</Link>
+          <button className="underline" onClick={logout}>Sign out</button>
+        </div>
       </section>
     );
   }
