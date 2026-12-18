@@ -8,3 +8,10 @@
 4. **Search — `feature/search`.** Дар [frontend/app](frontend/app) `search/page.tsx` ва дар [backend/src](backend/src) `routes/search.js` соз. Header debounce-и 300ms, то 5 suggestion ва табҳои People, Posts, Jobs, Companies.
 5. Ҳар PR-ро бо санҷиши воқеӣ push кун. Дар ҳамон PR вақте файли номбаршуда сохта шуд, ба он ссылкаи мустақим илова кун.
 
+## Profile API
+
+[Routes](backend/src/routes/users.js) → [Controller](backend/src/controllers/users.js) → [Service](backend/src/services/users.js).
+
+- `GET /api/users/:id` — профилро бо ID мегирад. JWT лозим аст.
+- `PUT /api/users/me` — `firstName`, `lastName`, `headline`, `location` ва `about`-и корбари воридшударо иваз мекунад. Фақат майдонҳои фиристодаро тағйир медиҳад. Сервер ID-ро аз JWT мегирад.
+- Дар route-и recruiter аввал `requireAuth`, баъд `requireRole("recruiter")` гузор. [Middleware](backend/src/middleware/auth.js)

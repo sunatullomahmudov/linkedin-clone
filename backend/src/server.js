@@ -1,6 +1,7 @@
 import cors from "cors";
 import express from "express";
 import authRouter from "./routes/auth.js";
+import usersRouter from "./routes/users.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
@@ -19,6 +20,7 @@ app.get("/api/health", (_request, response) => {
 });
 
 app.use("/api/auth", authRouter);
+app.use("/api/users", usersRouter);
 
 app.use((error, _request, response, _next) => {
   const status = error.status ?? 500;
