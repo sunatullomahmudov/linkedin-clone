@@ -14,6 +14,8 @@ import conversationsRouter from "./routes/conversations.js";
 import followsRouter from "./routes/follows.js";
 import searchRouter from "./routes/search.js";
 import uploadsRouter from "./routes/uploads.js";
+import postsRouter from "./routes/posts.js";
+import notificationsRouter from "./routes/notifications.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
@@ -42,6 +44,8 @@ app.use("/api/conversations", conversationsRouter);
 app.use("/api/follow", followsRouter);
 app.use("/api/search", searchRouter);
 app.use("/api/upload", uploadsRouter);
+app.use("/api/posts", postsRouter);
+app.use("/api/notifications", notificationsRouter);
 app.use("/uploads/images", express.static(join(process.cwd(), "uploads", "images"), { setHeaders: (response) => response.setHeader("X-Content-Type-Options", "nosniff") }));
 
 app.use((error, _request, response, _next) => {

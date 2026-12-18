@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readData, updateData } from "../utils/db.js";
-import { getSocketServer } from "../socket.js";
+import { createNotification } from "../utils/createNotification.js";
 
 export const fail = (status, message) => Object.assign(new Error(message), { status });
 const now = () => new Date().toISOString();
@@ -77,11 +77,6 @@ export async function toggleSaved(user,id) {
     rows.push({ id: randomUUID(), userId: user.id, jobId: id, createdAt: now() }); return { isSaved: true };
   });
 }
-async function notify(userId,type,fromUserId,entityId) {
-  const notification = { id: randomUUID(), userId, type, fromUserId, entityId, read: false, createdAt: now() };
-  await updateData("notifications.json", rows => { rows.push(notification); });
-  getSocketServer()?.to(userId).emit("notification:new", notification);
-}
 export async function apply(user,id,body) {
   if (user.role !== "user") throw fail(403, "Only job seekers can apply.");
   const job = await getJob(user,id);
@@ -94,7 +89,7 @@ export async function apply(user,id,body) {
     if (rows.some(x => x.jobId === id && x.userId === user.id)) throw fail(409,"You already applied.");
     rows.push(application);
   });
-  await notify(job.recruiterId, "application", user.id, id);
+  await createNotification(job.recruiterId, "application", user.id, id);
   return application;
 }
 export async function myApplications(user) {
@@ -114,6 +109,6 @@ export async function changeStatus(user,id,status) {
   const result = await updateData("applications.json", rows => {
     const row = found(rows.find(x => x.id === id),"Application"); row.status = status; return row;
   });
-  await notify(result.userId,"application_status",user.id,result.jobId);
+  await createNotification(result.userId,"application_status",user.id,result.jobId);
   return result;
 }

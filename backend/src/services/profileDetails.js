@@ -124,5 +124,7 @@ export async function getProfileViews(userId) {
 
 export async function getProfilePosts(id) {
   const posts = await readData("posts.json");
-  return posts.filter((post) => post.authorId === id).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  return posts.filter((post) => post.authorId === id)
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+    .map(({ id, authorId, text, content, imageUrl, createdAt }) => ({ id, authorId, text: text ?? content ?? "", imageUrl, createdAt }));
 }

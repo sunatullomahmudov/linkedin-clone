@@ -1,0 +1,187 @@
+import { randomUUID } from "node:crypto";
+import { readData, updateData } from "../utils/db.js";
+import { personSummary } from "./social.js";
+import { createNotification } from "../utils/createNotification.js";
+
+const file = "posts.json";
+const reactions = ["like", "celebrate", "support", "love", "insightful", "funny"];
+
+function fail(status, message) {
+  throw Object.assign(new Error(message), { status });
+}
+
+function postById(posts, id) {
+  const post = posts.find((item) => item.id === id);
+  if (!post) fail(404, "Post not found.");
+  return post;
+}
+
+function cleanText(value) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function imagePath(value) {
+  const imageUrl = cleanText(value);
+  if (imageUrl && !/^\/uploads\/images\/[0-9a-f-]+\.(png|jpg|webp)$/.test(imageUrl)) {
+    fail(400, "Choose an uploaded image.");
+  }
+  return imageUrl;
+}
+
+function tags(text) {
+  return [...new Set([...text.matchAll(/#([\p{L}\p{N}_]+)/gu)].map((match) => match[1].toLowerCase()))];
+}
+
+function authorMap(users) {
+  return new Map(users.map((user) => [user.id, personSummary(user)]));
+}
+
+function postView(post, viewerId, authors, byId, includeOriginal = true) {
+  const postReactions = post.reactions ?? [];
+  const comments = post.comments ?? [];
+  const original = includeOriginal && post.repostId ? byId.get(post.repostId) : undefined;
+  return {
+    id: post.id,
+    authorId: post.authorId,
+    author: authors.get(post.authorId) ?? null,
+    text: post.text ?? post.content ?? "",
+    imageUrl: post.imageUrl ?? "",
+    hashtags: post.hashtags ?? tags(post.text ?? post.content ?? ""),
+    createdAt: post.createdAt,
+    repostId: post.repostId ?? null,
+    original: original ? postView(original, viewerId, authors, byId, false) : null,
+    isSaved: (post.savedBy ?? []).includes(viewerId),
+    myReaction: postReactions.find((item) => item.userId === viewerId)?.type ?? null,
+    reactionCounts: Object.fromEntries(reactions.map((type) => [type, postReactions.filter((item) => item.type === type).length])),
+    comments: comments.map((comment) => ({ ...comment, author: authors.get(comment.authorId) ?? null })),
+  };
+}
+
+export async function getPost(id, viewerId) {
+  const [posts, users] = await Promise.all([readData(file), readData("users.json")]);
+  return postView(postById(posts, id), viewerId, authorMap(users), new Map(posts.map((post) => [post.id, post])));
+}
+
+export async function listPosts(viewerId, query) {
+  const [posts, users, connections, follows] = await Promise.all([
+    readData(file), readData("users.json"), readData("connections.json"), readData("follows.json"),
+  ]);
+  const people = new Set([viewerId]);
+  for (const connection of connections) {
+    if (connection.status !== "accepted") continue;
+    if (connection.senderId === viewerId) people.add(connection.receiverId);
+    if (connection.receiverId === viewerId) people.add(connection.senderId);
+  }
+  for (const follow of follows) {
+    if (follow.followerId === viewerId && follow.targetType === "user") people.add(follow.targetId);
+  }
+  const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
+  const limit = 10;
+  const tag = cleanText(query.hashtag).replace(/^#/, "").toLowerCase();
+  const filtered = posts.filter((post) => {
+    if (query.saved === "true" && !(post.savedBy ?? []).includes(viewerId)) return false;
+    if (query.filter === "network" && !people.has(post.authorId)) return false;
+    return !tag || (post.hashtags ?? tags(post.text ?? post.content ?? "")).includes(tag);
+  }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const byId = new Map(posts.map((post) => [post.id, post]));
+  const authors = authorMap(users);
+  return {
+    posts: filtered.slice((page - 1) * limit, page * limit).map((post) => postView(post, viewerId, authors, byId)),
+    page, hasMore: filtered.length > page * limit,
+  };
+}
+
+export async function createPost(userId, body = {}) {
+  const text = cleanText(body.text);
+  const imageUrl = imagePath(body.imageUrl);
+  if (text.length > 3000) fail(400, "Use at most 3000 characters.");
+  const post = { id: randomUUID(), authorId: userId, text, imageUrl, hashtags: tags(text), createdAt: new Date().toISOString() };
+  const original = await updateData(file, (posts) => {
+    let source;
+    if (body.repostId) {
+      source = postById(posts, body.repostId);
+      if (source.repostId) source = postById(posts, source.repostId);
+      post.repostId = source.id;
+      post.hashtags = [...new Set([...post.hashtags, ...(source.hashtags ?? [])])];
+    }
+    if (!text && !imageUrl && !source) fail(400, "Write something or add an image.");
+    posts.push(post);
+    return source;
+  });
+  if (original) await createNotification(original.authorId, "repost", userId, original.id);
+  return getPost(post.id, userId);
+}
+
+export async function editPost(id, userId, body = {}) {
+  await updateData(file, (posts) => {
+    const post = postById(posts, id);
+    if (post.authorId !== userId) fail(403, "Only the author can edit this post.");
+    const text = Object.hasOwn(body, "text") ? cleanText(body.text) : post.text ?? post.content ?? "";
+    const imageUrl = Object.hasOwn(body, "imageUrl") ? imagePath(body.imageUrl) : post.imageUrl;
+    if (text.length > 3000) fail(400, "Use at most 3000 characters.");
+    if (!text && !imageUrl && !post.repostId) fail(400, "Write something or add an image.");
+    post.text = text;
+    post.imageUrl = imageUrl ?? "";
+    const source = posts.find((item) => item.id === post.repostId);
+    post.hashtags = [...new Set([...tags(text), ...(source?.hashtags ?? [])])];
+  });
+  return getPost(id, userId);
+}
+
+export function removePost(id, userId) {
+  return updateData(file, (posts) => {
+    const post = postById(posts, id);
+    if (post.authorId !== userId) fail(403, "Only the author can delete this post.");
+    for (let index = posts.length - 1; index >= 0; index--) {
+      if (posts[index].id === id || posts[index].repostId === id) posts.splice(index, 1);
+    }
+  });
+}
+
+export async function reactToPost(id, userId, type) {
+  if (type !== null && !reactions.includes(type)) fail(400, "Unknown reaction.");
+  const recipient = await updateData(file, (posts) => {
+    const post = postById(posts, id);
+    const list = post.reactions ??= [];
+    const index = list.findIndex((item) => item.userId === userId);
+    if (type === null) {
+      if (index !== -1) list.splice(index, 1);
+      return null;
+    }
+    if (index !== -1) {
+      if (list[index].type === type) return null;
+      list[index].type = type;
+      return null;
+    }
+    list.push({ userId, type });
+    return post.authorId;
+  });
+  if (recipient) await createNotification(recipient, "reaction", userId, id);
+  return getPost(id, userId);
+}
+
+export async function addComment(id, userId, body = {}) {
+  const text = cleanText(body.text);
+  if (!text || text.length > 1000) fail(400, "Write a comment up to 1000 characters.");
+  const target = await updateData(file, (posts) => {
+    const post = postById(posts, id);
+    const comments = post.comments ??= [];
+    const parent = body.parentId ? comments.find((item) => item.id === body.parentId) : null;
+    if (body.parentId && (!parent || parent.parentId)) fail(400, "Reply to a top-level comment.");
+    comments.push({ id: randomUUID(), authorId: userId, text, parentId: parent?.id ?? null, createdAt: new Date().toISOString() });
+    return [...new Set([post.authorId, parent?.authorId].filter(Boolean))];
+  });
+  await Promise.all(target.map((recipient) => createNotification(recipient, "comment", userId, id)));
+  return getPost(id, userId);
+}
+
+export async function toggleBookmark(id, userId) {
+  await updateData(file, (posts) => {
+    const post = postById(posts, id);
+    const saved = post.savedBy ??= [];
+    const index = saved.indexOf(userId);
+    if (index === -1) saved.push(userId);
+    else saved.splice(index, 1);
+  });
+  return getPost(id, userId);
+}

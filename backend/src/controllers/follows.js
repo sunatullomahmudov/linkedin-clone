@@ -1,3 +1,5 @@
+import { createNotification } from "../utils/createNotification.js";
+import { readData } from "../utils/db.js";
 import { getFollowStatus, toggleFollow } from "../services/social.js";
 
 function targetType(request) {
@@ -13,5 +15,13 @@ export async function followStatus(request, response) {
 }
 
 export async function changeFollow(request, response) {
-  response.json(await toggleFollow(request.user.id, targetType(request), request.params.id));
+  const type = targetType(request);
+  const id = request.params.id;
+  const follow = await toggleFollow(request.user.id, type, id);
+  if (follow.following) {
+    const company = type === "company" ? (await readData("companies.json")).find((item) => item.id === id) : null;
+    const recipient = type === "user" ? id : company?.ownerId;
+    if (recipient) await createNotification(recipient, type === "user" ? "follow" : "company_follow", request.user.id, type === "user" ? request.user.id : id);
+  }
+  response.json(follow);
 }

@@ -4,7 +4,8 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env --watch src/server.js",
     "start": "node --env-file-if-exists=.env src/server.js",
-    "seed:dev3": "node --env-file-if-exists=.env scripts/seed-dev3.js"
+    "seed:dev3": "node --env-file-if-exists=.env scripts/seed-dev3.js",
+    "seed:dev2": "node --env-file-if-exists=.env scripts/seed-dev2.js"
   },
   "type": "module",
   "private": true,

@@ -6,6 +6,7 @@ import {
   sendRequest,
 } from "../services/connections.js";
 
+import { createNotification } from "../utils/createNotification.js";
 import { readData } from "../utils/db.js";
 import { personSummary } from "../services/social.js";
 
@@ -33,11 +34,13 @@ export async function getSentRequests(request, response) {
 
 export async function createRequest(request, response) {
   const connection = await sendRequest(request.user.id, request.params.userId);
+  await createNotification(connection.receiverId, "connection_request", request.user.id, connection.id);
   response.status(201).json(connection);
 }
 
 export async function acceptRequest(request, response) {
   const connection = await respondToRequest(request.params.id, request.user.id, "accepted");
+  await createNotification(connection.senderId, "connection_accepted", request.user.id, connection.id);
   response.json(connection);
 }
 

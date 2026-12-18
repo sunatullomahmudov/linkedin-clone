@@ -1,3 +1,4 @@
+import { createNotification } from "../utils/createNotification.js";
 import { getProfile } from "../services/users.js";
 import { changeSkill, endorseSkill, getProfilePosts, getProfileViews, removeHistory, saveHistory } from "../services/profileDetails.js";
 
@@ -30,7 +31,11 @@ export async function deleteSkill(request, response) {
 }
 
 export async function endorse(request, response) {
-  await endorseSkill(request.user.id, request.params.id, request.params.name);
+  const skills = await endorseSkill(request.user.id, request.params.id, request.params.name);
+  const skill = skills.find((item) => item.name === request.params.name);
+  if (skill?.endorsedBy.includes(request.user.id)) {
+    await createNotification(request.params.id, "endorsement", request.user.id, request.params.id);
+  }
   response.json((await getProfile(request.params.id)).skills);
 }
 
