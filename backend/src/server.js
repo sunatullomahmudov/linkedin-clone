@@ -18,6 +18,7 @@ import postsRouter from "./routes/posts.js";
 import notificationsRouter from "./routes/notifications.js";
 import communityRouter from "./routes/community.js";
 import preferencesRouter from "./routes/preferences.js";
+import docsRouter from "./docs/router.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
@@ -30,6 +31,7 @@ const allowedOrigins = process.env.NODE_ENV !== "production" && localOrigins.inc
 
 app.use(cors({ origin: allowedOrigins }));
 app.use(express.json());
+app.use(docsRouter);
 
 app.get("/api/health", (_request, response) => {
   response.json({ status: "ok" });

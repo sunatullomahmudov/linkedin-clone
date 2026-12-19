@@ -68,3 +68,15 @@ git push -u origin main
 - [Import the complete REST API collection](postman/LinkedIn-Clone.postman_collection.json)
 - [Setup, request scenarios and Socket.IO event reference](postman/README.md)
 - Run `node postman/verify-collection.mjs` from the repository root after installing both sets of dependencies.
+
+## Swagger / OpenAPI
+
+After pulling this update, run `npm ci` in backend and start it with `npm run dev`.
+
+- Interactive Swagger UI: http://localhost:4000/api-docs/
+- OpenAPI JSON: http://localhost:4000/openapi.json
+- [OpenAPI file](backend/src/docs/openapi.json)
+
+Select Auth → POST /api/auth/login → Try it out, provide your local email/password, then Execute. Copy the returned token (without the Bearer prefix) into Authorize. Recruiter-only operations require a recruiter JWT. Use test accounts and resources for write/delete requests. Do not share credentials or tokens. Socket.IO events are documented in [postman/README.md](postman/README.md).
+
+Swagger assets are served locally through Express, with no external CDN or validator. The spec includes all 68 HTTP operations, including public image retrieval. Response schemas describe representative successful responses; consult the implementation for edge cases. Run `node backend/scripts/test-openapi.mjs` from the repo root to verify coverage and the documentation server.
