@@ -1,4 +1,5 @@
 "use client";
+import { useI18n } from "@/lib/i18n";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -10,6 +11,7 @@ type Views = { count: number; recent: (PersonSummary & { viewedAt: string })[] }
 type Post = { id: string; text?: string; content?: string; createdAt?: string };
 
 export default function ProfileActivity({ id, token, isOwner }: { id: string; token: string; isOwner: boolean }) {
+  const { t } = useI18n();
   const [views, setViews] = useState<Views | null>(null);
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [error, setError] = useState("");
@@ -34,21 +36,21 @@ export default function ProfileActivity({ id, token, isOwner }: { id: string; to
 
   return (
     <>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-700">{t(error)}</p>}
       {views && <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
-        <h2 className="text-[17px] font-semibold">Analytics</h2>
-        <p className="mt-1 text-sm text-[#525866]">Private to you</p>
+        <h2 className="text-[17px] font-semibold">{t("Analytics")}</h2>
+        <p className="mt-1 text-sm text-[#525866]">{t("Private to you")}</p>
         <details className="mt-3">
-          <summary className="cursor-pointer font-medium">{views.count} profile {views.count === 1 ? "viewer" : "viewers"}</summary>
+          <summary className="cursor-pointer font-medium">{views.count}{" " + t("profile") + " "}{views.count === 1 ? t("viewer") : t("viewers")}</summary>
           <ul className="mt-3 space-y-3">{views.recent.map((viewer) => <li key={viewer.id}><Person person={viewer} /></li>)}</ul>
         </details>
       </section>}
       <section id="activity" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
-        <h2 className="text-[17px] font-semibold">Activity</h2>
-        {!posts && !error && <p role="status" className="mt-2 text-sm">Loading activity…</p>}
-        {posts?.length === 0 && <p className="mt-2 text-sm text-[#525866]">No posts yet.</p>}
+        <h2 className="text-[17px] font-semibold">{t("Activity")}</h2>
+        {!posts && !error && <p role="status" className="mt-2 text-sm">{t("Loading activity…")}</p>}
+        {posts?.length === 0 && <p className="mt-2 text-sm text-[#525866]">{t("No posts yet.")}</p>}
         {posts && <ul className="divide-y divide-slate-100">
-          {posts.map((post) => <li key={post.id} className="whitespace-pre-wrap break-words py-3 text-sm"><Link href={`/posts/${encodeURIComponent(post.id)}`} className="hover:underline">{post.text || post.content || "Open post"}</Link></li>)}
+          {posts.map((post) => <li key={post.id} className="whitespace-pre-wrap break-words py-3 text-sm"><Link href={`/posts/${encodeURIComponent(post.id)}`} className="hover:underline">{post.text || post.content || t("Open post")}</Link></li>)}
         </ul>}
       </section>
     </>

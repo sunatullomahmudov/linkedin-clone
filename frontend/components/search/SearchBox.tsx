@@ -1,4 +1,5 @@
 "use client";
+import { useI18n } from "@/lib/i18n";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,6 +9,7 @@ import { authHeaders } from "@/lib/session";
 import { resultHref, type SearchResult } from "./searchResults";
 
 export default function SearchBox({ token, initialQuery = "" }: { token: string; initialQuery?: string }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
   const [isOpen, setIsOpen] = useState(false);
@@ -49,8 +51,8 @@ export default function SearchBox({ token, initialQuery = "" }: { token: string;
       </svg>
       <input
         type="search"
-        aria-label="Search LinkedIn"
-        placeholder="Search people, jobs, posts..."
+        aria-label={t("Search LinkedIn")}
+        placeholder={t("Search people, jobs, posts...")}
         value={query}
         onChange={(event) => { setQuery(event.target.value); setSuggestions([]); }}
         onFocus={() => setIsOpen(true)}

@@ -1,4 +1,5 @@
 "use client";
+import { useI18n } from "@/lib/i18n";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -12,10 +13,11 @@ import { reactionTypes, type Comment, type Poll, type Post } from "./types";
 type Props = { post: Post; userId: string; onChange: (post: Post) => void; onRemove: (id: string) => void; onCreate: (post: Post) => void; expanded?: boolean };
 
 function PostBody({ post }: { post: Post }) {
+  const { t } = useI18n();
   return (
     <>
       {post.text && <p className="whitespace-pre-wrap break-words">{post.text}</p>}
-      {post.imageUrl && <Image src={imageUrl(post.imageUrl)} width={720} height={440} unoptimized alt="Post attachment" className="mt-3 h-56 w-full rounded-xl border border-[#E2E6EC] object-cover sm:h-64" />}
+      {post.imageUrl && <Image src={imageUrl(post.imageUrl)} width={720} height={440} unoptimized alt={t("Post attachment")} className="mt-3 h-56 w-full rounded-xl border border-[#E2E6EC] object-cover sm:h-64" />}
       {post.hashtags.length > 0 && <div className="mt-2 flex flex-wrap gap-2">
         {post.hashtags.map((tag) => <Link key={tag} href={`/hashtag/${encodeURIComponent(tag)}`} className="break-all font-medium text-[#0A66C2] hover:underline">#{tag}</Link>)}
       </div>}
@@ -33,8 +35,9 @@ function CommentText({ comment }: { comment: Comment }) {
 }
 
 function PollCard({ poll, busy, onVote }: { poll: Poll; busy: boolean; onVote?: (optionId: string) => void }) {
+  const { t } = useI18n();
   const showResults = poll.closed || Boolean(poll.votedOptionId) || !onVote;
-  return <section aria-label="Poll" className="space-y-3 rounded-xl border border-[#E2E6EC] p-4">
+  return <section aria-label={t("Poll")} className="space-y-3 rounded-xl border border-[#E2E6EC] p-4">
     <h3 className="font-semibold">{poll.question}</h3>
     {poll.options.map((option) => {
       const percent = poll.totalVotes ? Math.round(option.votes / poll.totalVotes * 100) : 0;
@@ -48,11 +51,12 @@ function PollCard({ poll, busy, onVote }: { poll: Poll; busy: boolean; onVote?: 
       ) : <button key={option.id} type="button" disabled={busy} onClick={() => onVote?.(option.id)}
         className="block w-full rounded-full border border-[#0A66C2] px-3 py-2 text-left font-semibold text-[#0A66C2] hover:bg-[#EBF3FC]">{option.label}</button>;
     })}
-    <p className="text-sm text-[#525866]">{poll.totalVotes} {poll.totalVotes === 1 ? "vote" : "votes"} · {poll.closed ? "Poll closed" : `Ends ${new Date(poll.closesAt).toLocaleDateString()}`}</p>
+    <p className="text-sm text-[#525866]">{poll.totalVotes} {poll.totalVotes === 1 ? t("vote") : t("votes")} · {poll.closed ? t("Poll closed") : `${t("Ends")} ${new Date(poll.closesAt).toLocaleDateString()}`}</p>
   </section>;
 }
 
 export default function PostCard({ post, userId, onChange, onRemove, onCreate, expanded }: Props) {
+  const { t } = useI18n();
   const [mode, setMode] = useState<"edit" | "repost" | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(Boolean(expanded));
   const [replyId, setReplyId] = useState<string | null>(null);
@@ -120,27 +124,27 @@ export default function PostCard({ post, userId, onChange, onRemove, onCreate, e
       <div className="flex flex-wrap items-start justify-between gap-2">
         {post.author && <Person person={post.author} />}
         <details className="relative">
-          <summary aria-label="Post options" className="grid size-9 cursor-pointer list-none place-items-center rounded-full text-[#525866] hover:bg-[#F8FAFC]">
+          <summary aria-label={t("Post options")} className="grid size-9 cursor-pointer list-none place-items-center rounded-full text-[#525866] hover:bg-[#F8FAFC]">
             <Icon name="more_horiz" />
           </summary>
           <div className="absolute right-0 z-10 min-w-40 space-y-1 rounded-xl border border-[#E2E6EC] bg-white p-2 shadow-md">
-            <Link href={root} className={actionStyle}>Open post</Link>
-            <button type="button" aria-pressed={post.isSaved} disabled={busy} className={actionStyle + " w-full"} onClick={() => void perform(root + "/bookmark", "POST")}>{post.isSaved ? "Unsave" : "Save"}</button>
-            <select aria-label="Reaction" value={post.myReaction ?? ""} disabled={busy} className={actionStyle + " w-full bg-white"} onChange={(event) => void perform(root + "/reaction", "PUT", { type: event.target.value || null })}>
-              <option value="">No reaction</option>
-              {reactionTypes.map((type) => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}
+            <Link href={root} className={actionStyle}>{t("Open post")}</Link>
+            <button type="button" aria-pressed={post.isSaved} disabled={busy} className={actionStyle + " w-full"} onClick={() => void perform(root + "/bookmark", "POST")}>{post.isSaved ? t("Unsave") : t("Save")}</button>
+            <select aria-label={t("Reaction")} value={post.myReaction ?? ""} disabled={busy} className={actionStyle + " w-full bg-white"} onChange={(event) => void perform(root + "/reaction", "PUT", { type: event.target.value || null })}>
+              <option value="">{t("No reaction")}</option>
+              {reactionTypes.map((type) => <option key={type} value={type}>{t(type)}</option>)}
             </select>
             {post.authorId === userId && <>
-              <button type="button" className={actionStyle + " w-full"} onClick={() => setMode("edit")}>Edit</button>
-              <button type="button" className={actionStyle + " w-full"} onClick={() => setConfirmDelete(!confirmDelete)}>Delete</button>
+              <button type="button" className={actionStyle + " w-full"} onClick={() => setMode("edit")}>{t("Edit")}</button>
+              <button type="button" className={actionStyle + " w-full"} onClick={() => setConfirmDelete(!confirmDelete)}>{t("Delete")}</button>
             </>}
           </div>
         </details>
       </div>
       {confirmDelete && <div className="flex flex-wrap items-center gap-2 rounded-lg bg-red-50 p-3 text-sm">
-        <span>Delete this post?</span>
-        <button type="button" disabled={busy} onClick={() => void perform(root, "DELETE")} className="font-semibold text-red-700">Delete post</button>
-        <button type="button" onClick={() => setConfirmDelete(false)}>Cancel</button>
+        <span>{t("Delete this post?")}</span>
+        <button type="button" disabled={busy} onClick={() => void perform(root, "DELETE")} className="font-semibold text-red-700">{t("Delete post")}</button>
+        <button type="button" onClick={() => setConfirmDelete(false)}>{t("Cancel")}</button>
       </div>}
       <PostBody post={post} />
       {post.poll && <PollCard poll={post.poll} busy={busy} onVote={(optionId) => void perform(root + "/poll/vote", "PUT", { optionId })} />}
@@ -150,32 +154,32 @@ export default function PostCard({ post, userId, onChange, onRemove, onCreate, e
         {post.original.poll && <PollCard poll={post.original.poll} busy={busy} />}
       </div>}
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-[#525866]">
-        {reactionTypes.filter((type) => post.reactionCounts[type]).map((type) => <span key={type} className="capitalize">{post.reactionCounts[type]} {type}</span>)}
-        <span>{post.comments.length} comments</span>
+        {reactionTypes.filter((type) => post.reactionCounts[type]).map((type) => <span key={type} className="capitalize">{post.reactionCounts[type]} {t(type)}</span>)}
+        <span>{post.comments.length}{" " + t("comments")}</span>
       </div>
       <div className="grid grid-cols-4 gap-1 border-t border-[#E2E6EC] pt-1">
         <button type="button" aria-pressed={post.myReaction === "like"} disabled={busy} className={actionStyle + " aria-pressed:text-[#0A66C2]"} onClick={() => void perform(root + "/reaction", "PUT", { type: post.myReaction === "like" ? null : "like" })}>
-          <Icon name="thumb_up" size={17} />{post.myReaction === "like" ? "Liked" : "Like"}
+          <Icon name="thumb_up" size={17} />{post.myReaction === "like" ? t("Liked") : t("Like")}
         </button>
-        <button type="button" aria-expanded={commentsOpen} className={actionStyle} onClick={() => setCommentsOpen(!commentsOpen)}><Icon name="chat_bubble" size={17} />Comment</button>
-        <button type="button" className={actionStyle} onClick={() => setMode("repost")}><Icon name="repeat" size={17} />Repost</button>
-        <button type="button" className={actionStyle} onClick={() => void sharePost()}><Icon name="send" size={17} />{copied ? "Copied" : "Send"}</button>
+        <button type="button" aria-expanded={commentsOpen} className={actionStyle} onClick={() => setCommentsOpen(!commentsOpen)}><Icon name="chat_bubble" size={17} />{t("Comment")}</button>
+        <button type="button" className={actionStyle} onClick={() => setMode("repost")}><Icon name="repeat" size={17} />{t("Repost")}</button>
+        <button type="button" className={actionStyle} onClick={() => void sharePost()}><Icon name="send" size={17} />{copied ? t("Copied") : t("Send")}</button>
       </div>
-      {error && <p role="alert" className="text-red-700">{error}</p>}
-      {commentsOpen && <section aria-label="Comments" className="space-y-3">
+      {error && <p role="alert" className="text-red-700">{t(error)}</p>}
+      {commentsOpen && <section aria-label={t("Comments")} className="space-y-3">
         {post.comments.filter((comment) => !comment.parentId).map((comment) => (
           <div key={comment.id} className="space-y-2">
             <CommentText comment={comment} />
-            <button type="button" className="text-sm font-medium text-[#0A66C2]" onClick={() => setReplyId(comment.id)}>Reply</button>
+            <button type="button" className="text-sm font-medium text-[#0A66C2]" onClick={() => setReplyId(comment.id)}>{t("Reply")}</button>
             <div className="ml-3 space-y-2 border-l border-[#E2E6EC] pl-3 sm:ml-5">
               {post.comments.filter((item) => item.parentId === comment.id).map((reply) => <CommentText key={reply.id} comment={reply} />)}
             </div>
           </div>
         ))}
         <form onSubmit={submitComment} className="space-y-2">
-          {replyId && <div className="flex gap-2 text-sm"><span>Replying to a comment</span><button type="button" onClick={() => setReplyId(null)} className="text-[#0A66C2]">Cancel reply</button></div>}
-          <textarea aria-label={replyId ? "Write a reply" : "Write a comment"} placeholder={replyId ? "Write a reply..." : "Add a comment..."} maxLength={1000} rows={2} value={commentText} onChange={(event) => setCommentText(event.target.value)} className={input} />
-          <button type="submit" disabled={busy || !commentText.trim()} className={button}>{replyId ? "Send reply" : "Send comment"}</button>
+          {replyId && <div className="flex gap-2 text-sm"><span>{t("Replying to a comment")}</span><button type="button" onClick={() => setReplyId(null)} className="text-[#0A66C2]">{t("Cancel reply")}</button></div>}
+          <textarea aria-label={replyId ? t("Write a reply") : t("Write a comment")} placeholder={replyId ? t("Write a reply...") : t("Add a comment...")} maxLength={1000} rows={2} value={commentText} onChange={(event) => setCommentText(event.target.value)} className={input} />
+          <button type="submit" disabled={busy || !commentText.trim()} className={button}>{replyId ? t("Send reply") : t("Send comment")}</button>
         </form>
       </section>}
     </article>
