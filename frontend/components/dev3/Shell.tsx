@@ -61,10 +61,10 @@ const themeEvent="dev3-theme-change";
 function subscribeTheme(listener:()=>void){window.addEventListener(themeEvent,listener);window.addEventListener("storage",listener);return()=>{window.removeEventListener(themeEvent,listener);window.removeEventListener("storage",listener);};}
 function currentTheme(){return localStorage.getItem("linkedin-theme")==="dark";}
 function toggleTheme(){localStorage.setItem("linkedin-theme",currentTheme()?"light":"dark");window.dispatchEvent(new Event(themeEvent));}
-export default function Shell({children}:{children:(user:User)=>ReactNode}) {
-  return <QueryProvider><ShellContent>{children}</ShellContent></QueryProvider>;
+export default function Shell({children,viewport=false}:{children:(user:User)=>ReactNode;viewport?:boolean}) {
+  return <QueryProvider><ShellContent viewport={viewport}>{children}</ShellContent></QueryProvider>;
 }
-function ShellContent({children}:{children:(user:User)=>ReactNode}) {
+function ShellContent({children,viewport}:{children:(user:User)=>ReactNode;viewport:boolean}) {
   const { t } = useI18n();
 
   const router = useRouter();
@@ -100,18 +100,18 @@ function ShellContent({children}:{children:(user:User)=>ReactNode}) {
   }
 
   return (
-    <MemberSurface>
+    <MemberSurface viewport={viewport}>
       {session && member && <SharedMemberHeader user={member} token={session.token} unread={unread} notificationCount={notificationCount} onSignOut={signOut} />}
-      <main className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6">
+      <main className={"mx-auto w-full max-w-[1200px] px-4 sm:px-6 " + (viewport ? "flex min-h-0 flex-1 flex-col py-3 sm:py-4" : "py-6")}>
         {error ? <p role="alert" className="text-red-700">{t(error)}</p> : member ? children(member) : <p role="status">{t("Loading account…")}</p>}
       </main>
     </MemberSurface>
   );
 }
 
-export function MemberSurface({ children }: { children: ReactNode }) {
+export function MemberSurface({ children, viewport=false }: { children: ReactNode; viewport?:boolean }) {
   const dark = useSyncExternalStore(subscribeTheme, currentTheme, () => false);
-  return <div className="dev3 min-h-screen pb-16 antialiased sm:pb-0" data-theme={dark ? "dark" : "light"}>{children}</div>;
+  return <div className={"dev3 antialiased " + (viewport ? "flex h-dvh min-h-0 flex-col overflow-hidden pb-[calc(4rem+env(safe-area-inset-bottom))] sm:pb-0 [&>header]:shrink-0" : "min-h-screen pb-16 sm:pb-0")} data-theme={dark ? "dark" : "light"}>{children}</div>;
 }
 
 type HeaderProps = {
