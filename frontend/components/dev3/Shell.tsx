@@ -89,8 +89,8 @@ function ShellContent({children}:{children:(user:User)=>ReactNode}) {
     request<User>("/auth/me").then(u=>{if(active){setSession({ user: u, token });connectSocket(token);void refresh();}}).catch(e=>{if(!active)return;if(e instanceof ApiError&&e.status===401){localStorage.removeItem(tokenKey);client.clear();router.replace("/login");}else setError(e.message);});
     const refreshNotices=()=>{if(active)void client.invalidateQueries({queryKey:["notifications"]});};
     socket.on("notification:new",refreshNotices);socket.on("connect",refreshNotices);
-    socket.on("message:new",refresh);socket.on("message:deleted",refresh);socket.on("message:read",refresh);socket.on("connect",refresh);
-    return()=>{active=false;socket.off("notification:new",refreshNotices);socket.off("connect",refreshNotices);socket.off("message:new",refresh);socket.off("message:deleted",refresh);socket.off("message:read",refresh);socket.off("connect",refresh);disconnectSocket();};
+    socket.on("message:new",refresh);socket.on("message:deleted",refresh);socket.on("message:edited",refresh);socket.on("message:read",refresh);socket.on("connect",refresh);
+    return()=>{active=false;socket.off("notification:new",refreshNotices);socket.off("connect",refreshNotices);socket.off("message:new",refresh);socket.off("message:deleted",refresh);socket.off("message:edited",refresh);socket.off("message:read",refresh);socket.off("connect",refresh);disconnectSocket();};
   },[router,client]);
   function signOut() {
     disconnectSocket();

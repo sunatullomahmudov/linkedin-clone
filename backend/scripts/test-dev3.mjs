@@ -166,6 +166,20 @@ try {
   console.log("PASS: accepted connection only, sender from JWT, typing, live delivery, read/unread, reconnect and persisted history");
   // Photo messages and sender-only deletion.
   const receiver=sockets.at(-1);
+  await ack(receiver,"message:edit",{id:sent.id,text:"Someone else's message"},false);
+  await ack(uSocket,"message:edit",{id:sent.id,text:""},false);
+  await ack(uSocket,"message:edit",{id:sent.id,text:"x".repeat(4001)},false);
+  const receivedEdit=event(receiver,"message:edited",m=>m.id===sent.id);
+  const edited=await ack(uSocket,"message:edit",{id:sent.id,text:"  Updated text  ",senderId:outsider.user.id});
+  assert.equal(edited.text,"Updated text");
+  assert.equal(edited.senderId,from);
+  assert.equal(edited.createdAt,sent.createdAt);
+  assert.equal(edited.read,true);
+  assert.ok(edited.editedAt);
+  assert.equal((await receivedEdit).text,"Updated text");
+  assert.equal((await api("/api/conversations/"+from+"/messages",{token:owner}))[0].text,"Updated text");
+  assert.equal((await api("/api/conversations",{token:owner}))[0].lastMessage.text,"Updated text");
+  console.log("PASS: sender-only message editing, validation, live updates and persistence");
   const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9sAAAAASUVORK5CYII=","base64");
   await ack(uSocket,"message:send",{to,text:"",image:Buffer.from("invalid")},false);
   await ack(uSocket,"message:send",{to,text:"",image:Buffer.concat([png,Buffer.alloc(2*1024*1024)])},false);
@@ -173,6 +187,11 @@ try {
   const photoEvent=event(receiver,"message:new",m=>Boolean(m.imageFile));
   const photo=await ack(uSocket,"message:send",{to,text:"",image:png});
   assert.equal((await photoEvent).id,photo.id);
+  const photoEdit=event(receiver,"message:edited",m=>m.id===photo.id);
+  const caption=await ack(uSocket,"message:edit",{id:photo.id,text:"Photo caption"});
+  assert.equal(caption.imageFile,photo.imageFile);
+  assert.equal((await photoEdit).text,"Photo caption");
+  await ack(uSocket,"message:edit",{id:photo.id,text:""});
   const imagePath="/api/conversations/images/"+photo.id;
   await api(imagePath,{status:401});
   await api(imagePath,{token:other,status:404});

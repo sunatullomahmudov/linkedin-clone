@@ -1,6 +1,6 @@
 import { Server } from "socket.io";
 import { findSessionUser } from "./services/auth.js";
-import { checkConnection, deleteMessage, markRead, peers, sendMessage } from "./services/conversations.js";
+import { checkConnection, deleteMessage, editMessage, markRead, peers, sendMessage } from "./services/conversations.js";
 
 let socketServer;
 export function getSocketServer() { return socketServer; }
@@ -50,6 +50,11 @@ export function setupSocket(httpServer, allowedOrigins) {
     handle("message:send",async({to,text,image})=>{
       const message=await sendMessage(userId,to,text,image);
       io.to(userId).to(to).emit("message:new",message);
+      return message;
+    });
+    handle("message:edit",async({id,text})=>{
+      const message=await editMessage(userId,id,text);
+      io.to(userId).to(message.receiverId).emit("message:edited",message);
       return message;
     });
     handle("message:delete",async({id})=>{

@@ -59,6 +59,22 @@ export async function messageImage(userId,id) {
   await checkConnection(userId,message.senderId===userId?message.receiverId:message.senderId);
   return resolve(imageDirectory,message.imageFile);
 }
+export async function editMessage(userId,id,text) {
+  if (typeof text!=="string" || text.length>4000) throw error(400,"Enter a message up to 4000 characters.");
+  const original=(await readData("messages.json")).find(m=>m.id===id && m.senderId===userId);
+  if (!original) throw error(404,"Message not found.");
+  await checkConnection(userId,original.receiverId);
+  return updateData("messages.json",rows=>{
+    const message=rows.find(m=>m.id===id && m.senderId===userId);
+    if(!message) throw error(404,"Message not found.");
+    if(!text.trim() && !message.imageFile) throw error(400,"Enter a message up to 4000 characters.");
+    if(message.text!==text.trim()){
+      message.text=text.trim();
+      message.editedAt=new Date().toISOString();
+    }
+    return message;
+  });
+}
 export async function deleteMessage(userId,id) {
   const message=await updateData("messages.json",rows=>{
     const index=rows.findIndex(m=>m.id===id && m.senderId===userId);

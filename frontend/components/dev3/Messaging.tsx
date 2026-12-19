@@ -27,6 +27,7 @@ function Chat({user}:{user:User}) {
   const query=useSearchParams(),client=useQueryClient(),[selected,setSelected]=useState(query.get("userId")??""),[text,setText]=useState(""),[typing,setTyping]=useState(false),[actionError,setError]=useState(""),[connected,setConnected]=useState(socket.connected);
   const timer=useRef<ReturnType<typeof setTimeout>|null>(null),remoteTimer=useRef<ReturnType<typeof setTimeout>|null>(null),end=useRef<HTMLDivElement>(null);
   const [photo,setPhoto]=useState<File|null>(null);
+  const [editing,setEditing]=useState<{id:string;text:string}|null>(null);
   const fileInput=useRef<HTMLInputElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const list=useQuery({queryKey:["conversations",user.id],queryFn:()=>request<Conversation[]>("/conversations")});
@@ -51,12 +52,12 @@ function Chat({user}:{user:User}) {
     function onTyping({from}:{from:string}){if(from===selected){setTyping(true);if(remoteTimer.current)clearTimeout(remoteTimer.current);remoteTimer.current=setTimeout(()=>setTyping(false),1800);}}
     function onStop({from}:{from:string}){if(from===selected)setTyping(false);}
     socket.on("connect",online);socket.on("disconnect",offline);socket.on("user:online",refresh);socket.on("user:offline",refresh);
-    socket.on("message:new",onMessage);socket.on("message:deleted",onMessage);socket.on("message:read",onRead);socket.on("typing:start",onTyping);socket.on("typing:stop",onStop);
-    return()=>{socket.off("connect",online);socket.off("disconnect",offline);socket.off("user:online",refresh);socket.off("user:offline",refresh);socket.off("message:new",onMessage);socket.off("message:deleted",onMessage);socket.off("message:read",onRead);socket.off("typing:start",onTyping);socket.off("typing:stop",onStop);if(timer.current)clearTimeout(timer.current);if(remoteTimer.current)clearTimeout(remoteTimer.current);if(selected&&socket.connected)socket.emit("typing:stop",{to:selected});};
+    socket.on("message:new",onMessage);socket.on("message:deleted",onMessage);socket.on("message:edited",onMessage);socket.on("message:read",onRead);socket.on("typing:start",onTyping);socket.on("typing:stop",onStop);
+    return()=>{socket.off("connect",online);socket.off("disconnect",offline);socket.off("user:online",refresh);socket.off("user:offline",refresh);socket.off("message:new",onMessage);socket.off("message:deleted",onMessage);socket.off("message:edited",onMessage);socket.off("message:read",onRead);socket.off("typing:start",onTyping);socket.off("typing:stop",onStop);if(timer.current)clearTimeout(timer.current);if(remoteTimer.current)clearTimeout(remoteTimer.current);if(selected&&socket.connected)socket.emit("typing:stop",{to:selected});};
   },[client,selected,user.id]);
   useEffect(()=>{if(connected&&selected&&messages?.some(m=>m.receiverId===user.id&&!m.read))socket.emit("message:read",{conversationWith:selected});},[connected,messages,selected,user.id]);
   useEffect(()=>{const area=end.current?.parentElement;if(area)area.scrollTo({top:area.scrollHeight,behavior:"auto"});},[messages]);
-  function select(id:string){setSelected(id);setTyping(false);setText("");setPhoto(null);setError("");}
+  function select(id:string){setSelected(id);setTyping(false);setText("");setPhoto(null);setEditing(null);setError("");}
   function changeText(value:string){setText(value);if(!selected||!socket.connected)return;socket.emit(value?"typing:start":"typing:stop",{to:selected});if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>socket.emit("typing:stop",{to:selected}),1000);}
   const sendMutation=useMutation({
     mutationFn:async({to,value,file}:{to:string;value:string;file:File|null})=>{
@@ -73,6 +74,29 @@ function Chat({user}:{user:User}) {
       ]);
     },
   });
+  const editMutation=useMutation({
+    mutationFn:async({id,text}:{id:string;text:string})=>{
+      const result=await socket.timeout(5000).emitWithAck("message:edit",{id,text});
+      if(!result?.ok)throw Error(result?.message??"Message could not be edited.");
+      return result.data as Message;
+    },
+    onSuccess:async(message)=>{
+      await Promise.all([
+        client.invalidateQueries({queryKey:["conversations",user.id]}),
+        client.invalidateQueries({queryKey:["messages",user.id,message.receiverId]}),
+      ]);
+    },
+  });
+  async function saveEdit(e:FormEvent){
+    e.preventDefault();
+    if(!editing||!connected||editMutation.isPending)return;
+    setError("");
+    try{
+      const draft=editing;
+      await editMutation.mutateAsync(draft);
+      setEditing(current=>current?.id===draft.id?null:current);
+    }catch(error){setError(error instanceof Error?error.message:"Message could not be edited.");}
+  }
   const deleteMutation=useMutation({
     mutationFn:async(id:string)=>{
       const result=await socket.timeout(5000).emitWithAck("message:delete",{id});
@@ -136,7 +160,7 @@ function Chat({user}:{user:User}) {
         <div className="flex h-[45dvh] min-h-56 flex-col gap-4 overflow-y-auto bg-[#F8FAFC] p-4 sm:p-5 md:h-[540px]">
           {history.isLoading&&<div role="status" aria-label={t("Loading messages")} className="animate-pulse space-y-4"><div className="h-12 w-3/5 rounded-2xl bg-[#E6E9F0]"/><div className="ml-auto h-12 w-2/5 rounded-2xl bg-[#E8EEF7]"/></div>}
           {!history.isLoading&&!history.isError&&!messages?.length&&<p className="m-auto text-center text-[#525866]">{t("Start a conversation with") + " "}{active.user.firstName}.</p>}
-          {(messages??[]).filter(m=>m.senderId===selected||m.receiverId===selected).map((m,i,rows)=>{const own=m.senderId===user.id;const day=new Date(m.createdAt).toLocaleDateString(locale);return <div key={m.id} className="contents">{(i===0||new Date(rows[i-1].createdAt).toLocaleDateString(locale)!==day)&&<div className="flex justify-center"><span className="rounded-full bg-[#EFF2F6] px-3 py-1 text-[12px] font-medium text-[#525866]">{day===new Date().toLocaleDateString(locale)?t("Today"):day}</span></div>}<div className={"flex min-w-0 max-w-full items-start gap-2 md:max-w-xl "+(own?"self-end flex-row-reverse":"self-start")}><Avatar person={own?user:active.user} size={36}/><div className={"flex min-w-0 flex-col gap-1 "+(own?"items-end":"items-start")}><div className="flex items-baseline gap-2 text-[13px]"><span className="font-medium">{own?t("You"):active.user.firstName+" "+active.user.lastName}</span><span className="text-[#525866]">{time(m.createdAt)}{own&&m.read?t(" " + "· Read"):""}</span></div><div className={"rounded-[16px] px-4 py-3 shadow-sm "+(own?"bg-[#0A66C2] text-white":"border border-[#E2E6EC] bg-white")}>{m.imageFile&&<ChatImage key={m.id} id={m.id}/>} {m.text&&<p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-[14px] leading-[21px]">{m.text}</p>}</div>{own&&<button type="button" disabled={!connected||deleteMutation.isPending} onClick={()=>void remove(m.id)} className="text-xs text-[#525866] underline disabled:opacity-50">{t("Delete message")}</button>}</div></div></div>})}
+          {(messages??[]).filter(m=>m.senderId===selected||m.receiverId===selected).map((m,i,rows)=>{const own=m.senderId===user.id;const day=new Date(m.createdAt).toLocaleDateString(locale);return <div key={m.id} className="contents">{(i===0||new Date(rows[i-1].createdAt).toLocaleDateString(locale)!==day)&&<div className="flex justify-center"><span className="rounded-full bg-[#EFF2F6] px-3 py-1 text-[12px] font-medium text-[#525866]">{day===new Date().toLocaleDateString(locale)?t("Today"):day}</span></div>}<div className={"flex min-w-0 max-w-full items-start gap-2 md:max-w-xl "+(own?"self-end flex-row-reverse":"self-start")}><Avatar person={own?user:active.user} size={36}/><div className={"flex min-w-0 flex-col gap-1 "+(own?"items-end":"items-start")}><div className="flex items-baseline gap-2 text-[13px]"><span className="font-medium">{own?t("You"):active.user.firstName+" "+active.user.lastName}</span><span className="text-[#525866]">{time(m.createdAt)}{own&&m.read?t(" " + "· Read"):""}</span></div><div className={"rounded-[16px] px-4 py-3 shadow-sm "+(own?"bg-[#0A66C2] text-white":"border border-[#E2E6EC] bg-white")}>{m.imageFile&&<ChatImage key={m.id} id={m.id}/>} {own&&editing?.id===m.id?<form onSubmit={saveEdit} className="mt-1 flex w-full min-w-0 flex-col gap-2"><textarea rows={3} maxLength={4000} aria-label={t("Edit message")} className={input+" min-w-0 text-[#191C21]"} value={editing.text} disabled={editMutation.isPending} onChange={e=>setEditing({id:m.id,text:e.target.value})}/><div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={editMutation.isPending} className="rounded-full border border-white px-3 py-1 text-xs font-semibold" onClick={()=>setEditing(null)}>{t("Cancel")}</button><button type="submit" disabled={!connected||editMutation.isPending||(!editing.text.trim()&&!m.imageFile)} className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#0A66C2] disabled:opacity-50">{t("Save changes")}</button></div></form>:m.text&&<p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-[14px] leading-[21px]">{m.text}</p>}</div>{m.editedAt&&<span className="text-xs text-[#525866]">{t("Edited")}</span>}{own&&editing?.id!==m.id&&<div className="flex gap-3"><button type="button" disabled={!connected||editMutation.isPending||deleteMutation.isPending} onClick={()=>{setError("");setEditing({id:m.id,text:m.text});}} className="text-xs text-[#525866] underline disabled:opacity-50">{t("Edit message")}</button><button type="button" disabled={!connected||editMutation.isPending||deleteMutation.isPending} onClick={()=>void remove(m.id)} className="text-xs text-[#525866] underline disabled:opacity-50">{t("Delete message")}</button></div>}</div></div></div>})}
           {typing&&<p className="text-[13px] text-[#525866]">{active.user.firstName}{" " + t("is typing…")}</p>}<div ref={end}/>
         </div>
         <form onSubmit={send} className="flex flex-col gap-2 border-t border-[#E2E6EC] bg-white p-4">{photo&&<div className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E6EC] p-2 text-sm"><span className="truncate">{photo.name}</span><button type="button" disabled={sendMutation.isPending} className="text-[#0A66C2]" onClick={()=>setPhoto(null)}>{t("Remove image")}</button></div>}<textarea rows={2} className={input+" resize-none"} aria-label={t("Write a message")} placeholder={t("Write a message...")} value={text} disabled={sendMutation.isPending} onChange={e=>changeText(e.target.value)} maxLength={4000}/><div className="flex items-center justify-between"><div className="flex items-center gap-2"><input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label={t("Add photo")} disabled={sendMutation.isPending} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(!file)return;if(file.size>2*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type)){setError("Choose a JPG, PNG or WebP image up to 2 MB.");return;}setError("");setPhoto(file);}}/><button type="button" aria-label={t("Add photo")} title={t("Add photo")} disabled={sendMutation.isPending} onClick={()=>fileInput.current?.click()} className="grid size-9 place-items-center rounded-full text-[#0A66C2] hover:bg-[#EFF2F6]"><Icon name="image"/></button><button type="button" aria-label={t("Insert emoji")} disabled={sendMutation.isPending} onClick={()=>changeText(text+" 🙂")} className="grid h-9 w-9 place-items-center rounded-full text-[#525866] hover:bg-[#EFF2F6]"><Icon name="mood"/></button></div><button className={button} disabled={(!text.trim()&&!photo)||!connected||sendMutation.isPending}>{sendMutation.isPending?t("Sending…"):t("Send")}</button></div></form>
