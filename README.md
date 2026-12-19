@@ -62,3 +62,9 @@ git push -u origin main
 ```
 
 Ба ҷойи `URL_OF_YOUR_REPO` URL-и repo-ро мон. Пеш аз commit рӯйхати файлҳоро бин. Lockfile ва `.env.example` бояд дар рӯйхат бошанд. Баъд ду ҳамкорро ба repo даъват кун ва ба онҳо ҳамин README-ро диҳ.
+
+## Postman API testing
+
+- [Import the complete REST API collection](postman/LinkedIn-Clone.postman_collection.json)
+- [Setup, request scenarios and Socket.IO event reference](postman/README.md)
+- Run `node postman/verify-collection.mjs` from the repository root after installing both sets of dependencies.
