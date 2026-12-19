@@ -2,11 +2,11 @@
 import { useI18n, LanguageSwitcher } from "@/lib/i18n";
 import Link from "next/link";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import Image from "next/image";
+import Avatar from "../Avatar";
 import { usePathname,useRouter } from "next/navigation";
 import { useState,useEffect,useSyncExternalStore,type ReactNode } from "react";
 import { request,type Conversation } from "@/lib/dev3-api";
-import { ApiError,apiUrl,tokenKey,type User } from "@/lib/api";
+import { ApiError,tokenKey,type User } from "@/lib/api";
 import { connectSocket,disconnectSocket,socket } from "@/lib/socket";
 import "./stitch.css";
 import QueryProvider from "./QueryProvider";
@@ -54,9 +54,7 @@ const iconPaths:Record<string,string> = {
 export function Icon({name,size=20,filled=false}:{name:string;size?:number;filled?:boolean}) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill={filled&&name==="bookmark"?"currentColor":"none"} stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className="inline-block shrink-0 align-middle"><path d={iconPaths[name]??"M12 3v18M3 12h18"}/></svg>;
 }
-export function Avatar({person,size=48}:{person:{firstName:string;lastName:string;avatarUrl?:string};size?:number}) {
-  return person.avatarUrl?<Image src={person.avatarUrl.startsWith("/")?apiUrl.replace(/\/api\/?$/,"")+person.avatarUrl:person.avatarUrl} width={size} height={size} unoptimized alt={person.firstName+" "+person.lastName} className="shrink-0 rounded-full border border-[#E2E6EC] object-cover" style={{width:size,height:size}}/>:<span style={{width:size,height:size}} className="inline-flex shrink-0 items-center justify-center rounded-full border border-[#E2E6EC] bg-[#E8EEF7] font-semibold text-[#24344D]">{(person.firstName[0]??"")+(person.lastName[0]??"")}</span>;
-}
+export { Avatar };
 const themeEvent="dev3-theme-change";
 function subscribeTheme(listener:()=>void){window.addEventListener(themeEvent,listener);window.addEventListener("storage",listener);return()=>{window.removeEventListener(themeEvent,listener);window.removeEventListener("storage",listener);};}
 function currentTheme(){return localStorage.getItem("linkedin-theme")==="dark";}

@@ -24,9 +24,14 @@ const texts = [
   "Our study group finished a prototype connecting profiles, a feed, and job listings. We are testing it with three accounts before the demo. #frontend",
 ];
 
-const photos = ["team-review", "product-team", "coding-workspace", "code-review", "design-workshop", "team-planning"];
+const photos = [
+  "team-review", "product-team", "coding-workspace", "code-review", "design-workshop", "team-planning",
+  "portfolio-workspace", "responsive-layout", "api-performance", "workshop-prep", "build-tools",
+  "onboarding-checklist", "interaction-design", "realtime-development", "application-testing",
+];
 const imageUrls = await Promise.all(photos.map((photo, index) => installDemoPhoto(photo, 101 + index)));
-const photoOrder = [0, 2, 1, 3, 2, 5, 4, 4, 3, 5, 1, 3, 2, 0, 4];
+const previousPhotoOrder = [0, 2, 1, 3, 2, 5, 4, 4, 3, 5, 1, 3, 2, 0, 4];
+const photoOrder = [0, 6, 1, 7, 8, 5, 4, 9, 10, 11, 12, 3, 13, 14, 2];
 const demoAuthors = new Set(users.map((user) => user.id));
 
 await updateData("posts.json", (posts) => {
@@ -35,7 +40,9 @@ await updateData("posts.json", (posts) => {
     const imageUrl = imageUrls[photoOrder[index]];
     const existing = posts.find((post) => post.id === id);
     if (existing) {
-      if (!existing.imageUrl && !existing.poll && !existing.repostId && existing.text === text && demoAuthors.has(existing.authorId)) {
+      const previousDemoImage = imageUrls[previousPhotoOrder[index]];
+      const usesDemoImage = !existing.imageUrl || existing.imageUrl === previousDemoImage;
+      if (usesDemoImage && !existing.poll && !existing.repostId && existing.text === text && demoAuthors.has(existing.authorId)) {
         existing.imageUrl = imageUrl;
       }
       continue;

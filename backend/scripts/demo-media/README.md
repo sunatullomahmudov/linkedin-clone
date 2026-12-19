@@ -18,3 +18,12 @@ The portraits represent fictional demo accounts. The photos are distributed unde
 | `code-review.jpg` | [Markus Spiske](https://www.pexels.com/photo/a-laptop-screen-with-text-4439901/) |
 | `design-workshop.jpg` | [Monstera Production](https://www.pexels.com/photo/people-doing-meeting-with-laptop-on-the-table-9431445/) |
 | `team-planning.jpg` | [Thirdman](https://www.pexels.com/photo/people-having-a-meeting-at-the-office-7651932/) |
+| `portfolio-workspace.jpg` | [Daniil Komov](https://www.pexels.com/photo/modern-workspace-with-laptop-and-code-display-34804003/) |
+| `responsive-layout.jpg` | [Rodrigo Santos](https://www.pexels.com/photo/opened-program-for-working-online-on-laptop-3888149/) |
+| `api-performance.jpg` | [Nemuel Sereti](https://www.pexels.com/photo/programming-code-on-screen-6424584/) |
+| `workshop-prep.jpg` | [Cup of Couple](https://www.pexels.com/photo/laptop-and-sticky-notes-on-wooden-work-desk-8472372/) |
+| `build-tools.jpg` | [Daniil Komov](https://www.pexels.com/photo/modern-workspace-with-coding-laptop-and-coffee-34803979/) |
+| `onboarding-checklist.jpg` | [Jakub Zerdzicki](https://www.pexels.com/photo/modern-workspace-with-to-do-list-and-coding-display-33433704/) |
+| `interaction-design.jpg` | [Lukas Blazek](https://www.pexels.com/photo/turned-on-laptop-computer-574073/) |
+| `realtime-development.jpg` | [Jakub Zerdzicki](https://www.pexels.com/photo/close-up-of-programmer-typing-code-on-laptop-36496927/) |
+| `application-testing.jpg` | [Sora Shimazaki](https://www.pexels.com/photo/crop-faceless-developer-working-on-software-code-on-laptop-5926382/) |

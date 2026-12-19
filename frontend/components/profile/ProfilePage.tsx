@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api";
 import { authHeaders, errorText, useSession } from "@/lib/session";
 import MemberHeader from "@/components/MemberHeader";
-import { MemberSurface } from "@/components/dev3/Shell";
+import { Avatar, MemberSurface } from "@/components/dev3/Shell";
 import FollowButton from "@/components/network/FollowButton";
 import { imageUrl } from "@/components/network/Person";
 import ProfileActivity from "./ProfileActivity";
@@ -93,7 +93,9 @@ export default function ProfilePage({ id, showActivity }: { id: string; showActi
                       {profile.avatarUrl ? (
                         <Image src={imageUrl(profile.avatarUrl)} alt="" fill unoptimized className="object-cover" />
                       ) : (
-                        <span aria-hidden="true">{profile.firstName[0]}{profile.lastName[0]}</span>
+                        <span className="absolute inset-0 [&>svg]:size-full">
+                          <Avatar person={profile} size={128} />
+                        </span>
                       )}
                     </div>
                     {isOwner && <button type="button" onClick={() => setEditor("intro")} className="rounded-full px-3 py-2 text-sm font-semibold text-[#0a66c2] hover:bg-blue-50">{t("Edit intro")}</button>}
