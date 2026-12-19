@@ -22,10 +22,10 @@ function CompanyMark({name,url="",size=48}:{name:string;url?:string;size?:number
   return url?<Image unoptimized className="shrink-0 rounded-xl border border-[#E2E6EC] bg-white object-contain" src={logoSource(url)} alt={name+" logo"} width={size} height={size} style={{width:size,height:size}}/>:<span style={{width:size,height:size}} className="grid shrink-0 place-items-center rounded-xl border border-[#E2E6EC] bg-[#E8EEF7] text-[15px] font-semibold text-[#24344D]">{name.slice(0,2).toUpperCase()}</span>;
 }
 function JobRow({job,onSave,selected=false}:{job:Job;onSave?:(id:string)=>void;selected?:boolean}){
-  return <li className={"flex items-start gap-3 px-5 py-4 "+(selected?"bg-[#EBF3FC]":"hover:bg-[#F8FAFC]")}>
+  return <li className={"relative flex cursor-pointer items-start gap-3 px-5 py-4 "+(selected?"bg-[#EBF3FC]":"hover:bg-[#F8FAFC]")}>
     <CompanyMark name={job.company||job.title} url={job.logoUrl}/>
     <div className="min-w-0 flex-1">
-      <Link className="text-[15px] leading-[22px] font-semibold text-[#0A66C2] hover:underline" href={"/jobs/"+job.id}>{job.title}</Link>
+      <Link className="text-[15px] leading-[22px] font-semibold text-[#0A66C2] hover:underline after:absolute after:inset-0 after:z-[1] after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-[#0A66C2]" href={"/jobs/"+job.id}>{job.title}</Link>
       <p className="mt-0.5 text-[14px]">{job.company}</p>
       <p className={bodyMuted}>{[job.location,job.type,job.level].filter(Boolean).join(" · ")}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-[#525866]">
@@ -33,7 +33,7 @@ function JobRow({job,onSave,selected=false}:{job:Job;onSave?:(id:string)=>void;s
         {job.createdAt&&<span>· {date(job.createdAt)}</span>}
       </div>
     </div>
-    {onSave&&<button type="button" title={job.isSaved?"Remove from saved":"Save job"} aria-label={job.isSaved?"Remove from saved":"Save job"} onClick={()=>onSave(job.id)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#525866] hover:bg-[#EFF2F6]"><Icon name="bookmark" size={22} filled={job.isSaved}/></button>}
+    {onSave&&<button type="button" title={job.isSaved?"Remove from saved":"Save job"} aria-label={job.isSaved?"Remove from saved":"Save job"} onClick={()=>onSave(job.id)} className="relative z-10 grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#525866] hover:bg-[#EFF2F6]"><Icon name="bookmark" size={22} filled={job.isSaved}/></button>}
   </li>;
 }
 function JobTools({recruiter,mode}:{recruiter:boolean;mode:Mode}){
