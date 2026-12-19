@@ -1,7 +1,7 @@
 "use client";
 import { useEffect,useRef,useState,type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { request,type Conversation,type Message } from "@/lib/dev3-api";
 import { socket } from "@/lib/socket";
 import { type User } from "@/lib/api";
@@ -36,10 +36,39 @@ function Chat({user}:{user:User}) {
     return()=>{socket.off("connect",online);socket.off("disconnect",offline);socket.off("user:online",refresh);socket.off("user:offline",refresh);socket.off("message:new",onMessage);socket.off("message:read",onRead);socket.off("typing:start",onTyping);socket.off("typing:stop",onStop);if(timer.current)clearTimeout(timer.current);if(remoteTimer.current)clearTimeout(remoteTimer.current);if(selected&&socket.connected)socket.emit("typing:stop",{to:selected});};
   },[client,selected,user.id]);
   useEffect(()=>{if(connected&&selected&&messages?.some(m=>m.receiverId===user.id&&!m.read))socket.emit("message:read",{conversationWith:selected});},[connected,messages,selected,user.id]);
-  useEffect(()=>{end.current?.scrollIntoView({behavior:"smooth",block:"nearest"});},[messages]);
+  useEffect(()=>{const area=end.current?.parentElement;if(area)area.scrollTo({top:area.scrollHeight,behavior:"auto"});},[messages]);
   function select(id:string){setSelected(id);setTyping(false);setText("");setError("");}
   function changeText(value:string){setText(value);if(!selected||!socket.connected)return;socket.emit(value?"typing:start":"typing:stop",{to:selected});if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>socket.emit("typing:stop",{to:selected}),1000);}
-  function send(e:FormEvent){e.preventDefault();if(!text.trim()||!selected||!connected)return;const value=text.trim();setError("");socket.timeout(5000).emit("message:send",{to:selected,text:value},(err:Error|null,result:{ok:boolean;message?:string})=>{if(err||!result?.ok)setError(result?.message??"Message could not be sent.");else{setText("");socket.emit("typing:stop",{to:selected});void client.invalidateQueries({queryKey:["conversations",user.id]});void client.invalidateQueries({queryKey:["messages",user.id,selected]});}});}
+  const sendMutation=useMutation({
+    mutationFn:async({to,value}:{to:string;value:string})=>{
+      const result=await socket.timeout(5000).emitWithAck("message:send",{to,text:value});
+      if(!result?.ok)throw Error(result?.message??"Message could not be sent.");
+      return result.data as Message;
+    },
+    onSuccess:async(_, {to})=>{
+      socket.emit("typing:stop",{to});
+      await Promise.all([
+        client.invalidateQueries({queryKey:["conversations",user.id]}),
+        client.invalidateQueries({queryKey:["messages",user.id,to]}),
+      ]);
+    },
+  });
+  const sending=useRef(false);
+  async function send(e:FormEvent){
+    e.preventDefault();
+    if(!text.trim()||!selected||!connected||sending.current)return;
+    sending.current=true;
+    const draft=text;
+    setError("");
+    try {
+      await sendMutation.mutateAsync({to:selected,value:draft.trim()});
+      setText(current=>current===draft?"":current);
+    } catch(error) {
+      setError(error instanceof Error?error.message:"Message could not be sent.");
+    } finally {
+      sending.current=false;
+    }
+  }
   const [search,setSearch]=useState(""),[unreadOnly,setUnreadOnly]=useState(false),[mobileThread,setMobileThread]=useState(Boolean(selected));
   const active=conversations.find(c=>c.user.id===selected);
   const visible=conversations.filter(c=>(!unreadOnly||c.unread>0)&&[c.user.firstName,c.user.lastName,c.user.headline,c.lastMessage?.text].filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase()));
@@ -63,16 +92,18 @@ function Chat({user}:{user:User}) {
           <div className="flex items-center gap-1">{[false,true].map(flag=><button type="button" key={String(flag)} aria-pressed={unreadOnly===flag} onClick={()=>setUnreadOnly(flag)} className={"rounded-full border px-3 py-1 text-[12px] leading-4 font-medium "+(unreadOnly===flag?"border-[#0A66C2] bg-[#0A66C2] text-white":"border-[#E2E6EC] bg-white")}>{flag?"Unread ("+conversations.filter(c=>c.unread>0).length+")":"Focused"}</button>)}</div>
         </div>
         <ul className="flex-1 divide-y divide-[#E2E6EC]">
-          {loading?<li className="p-4">Loading…</li>:visible.length?visible.map(c=><li key={c.user.id} className={selected===c.user.id?"bg-[#EBF3FC]":"hover:bg-[#F8FAFC]"}><button onClick={()=>{select(c.user.id);setMobileThread(true);}} className="flex w-full items-start gap-2 px-5 py-3.5 text-left"><span className="relative"><Avatar person={c.user}/>{c.online&&<span className="absolute right-0 bottom-0 h-3 w-3 rounded-full border-2 border-white bg-[#057642]"/>}</span><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className={"truncate text-[15px] leading-[22px] font-semibold "+(selected===c.user.id?"text-[#004182]":"")}>{c.user.firstName} {c.user.lastName}</span>{c.lastMessage&&<span className="shrink-0 text-[12px] text-[#525866]">{time(c.lastMessage.createdAt)}</span>}</span><span className="mt-0.5 flex items-center justify-between gap-2"><span className="truncate text-[13px] leading-[18px]">{c.lastMessage?.text??c.user.headline??"Start a conversation"}</span>{c.unread>0&&<span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#0A66C2]"/>}</span></span></button></li>):<li className="p-5 text-[13px] text-[#525866]">{search||unreadOnly?"No matching conversations.":"Accept a connection to start messaging."}</li>}
+          {loading?<li className="p-4">Loading…</li>:visible.length?visible.map(c=><li key={c.user.id} className={selected===c.user.id?"bg-[#EBF3FC]":"hover:bg-[#F8FAFC]"}><button disabled={sendMutation.isPending} onClick={()=>{select(c.user.id);setMobileThread(true);}} className="flex w-full items-start gap-2 px-5 py-3.5 text-left"><span className="relative"><Avatar person={c.user}/>{c.online&&<span className="absolute right-0 bottom-0 h-3 w-3 rounded-full border-2 border-white bg-[#057642]"/>}</span><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className={"truncate text-[15px] leading-[22px] font-semibold "+(selected===c.user.id?"text-[#004182]":"")}>{c.user.firstName} {c.user.lastName}</span>{c.lastMessage&&<span className="shrink-0 text-[12px] text-[#525866]">{time(c.lastMessage.createdAt)}</span>}</span><span className="mt-0.5 flex items-center justify-between gap-2"><span className="truncate text-[13px] leading-[18px]">{c.lastMessage?.text??c.user.headline??"Start a conversation"}</span>{c.unread>0&&<span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#0A66C2]"/>}</span></span></button></li>):<li className="p-5 text-[13px] text-[#525866]">{search||unreadOnly?"No matching conversations.":"Accept a connection to start messaging."}</li>}
         </ul>
       </aside>
       <section className={(mobileThread?"flex":"hidden md:flex")+" min-w-0 flex-col md:col-span-8"}>
-      {active?<><header className="flex items-center justify-between gap-2 border-b border-[#E2E6EC] px-5 py-4"><div className="flex items-center gap-3"><button type="button" className="text-[#525866] md:hidden" onClick={()=>setMobileThread(false)} aria-label="Back to conversations"><Icon name="arrow_back"/></button><Avatar person={active.user} size={40}/><div><h2 className="text-[15px] font-semibold leading-[22px]">{active.user.firstName} {active.user.lastName}</h2><p className="text-[13px] leading-[18px] text-[#525866]">{active.online?"Online":"Offline"}{active.user.headline?" · "+active.user.headline:""}</p></div></div></header>
-        <div className="flex max-h-[540px] min-h-[540px] flex-1 flex-col gap-4 overflow-y-auto bg-[#F8FAFC] p-5">
-          {(messages??[]).filter(m=>m.senderId===selected||m.receiverId===selected).map((m,i,rows)=>{const own=m.senderId===user.id;const day=new Date(m.createdAt).toLocaleDateString();return <div key={m.id} className="contents">{(i===0||new Date(rows[i-1].createdAt).toLocaleDateString()!==day)&&<div className="flex justify-center"><span className="rounded-full bg-[#EFF2F6] px-3 py-1 text-[12px] font-medium text-[#525866]">{day===new Date().toLocaleDateString()?"Today":day}</span></div>}<div className={"flex max-w-xl items-start gap-2 "+(own?"self-end flex-row-reverse":"self-start")}><Avatar person={own?user:active.user} size={36}/><div className={"flex min-w-0 flex-col gap-1 "+(own?"items-end":"items-start")}><div className="flex items-baseline gap-2 text-[13px]"><span className="font-medium">{own?"You":active.user.firstName+" "+active.user.lastName}</span><span className="text-[#525866]">{time(m.createdAt)}{own&&m.read?" · Read":""}</span></div><div className={"rounded-[16px] px-4 py-3 shadow-sm "+(own?"bg-[#0A66C2] text-white":"border border-[#E2E6EC] bg-white")}><p className="whitespace-pre-wrap break-words text-[14px] leading-[21px]">{m.text}</p></div></div></div></div>})}
+      {active?<><header className="flex items-center justify-between gap-2 border-b border-[#E2E6EC] px-5 py-4"><div className="flex items-center gap-3"><button type="button" className="text-[#525866] md:hidden" disabled={sendMutation.isPending} onClick={()=>{setMobileThread(false);select("");}} aria-label="Back to conversations"><Icon name="arrow_back"/></button><Avatar person={active.user} size={40}/><div><h2 className="text-[15px] font-semibold leading-[22px]">{active.user.firstName} {active.user.lastName}</h2><p className="text-[13px] leading-[18px] text-[#525866]">{active.online?"Online":"Offline"}{active.user.headline?" · "+active.user.headline:""}</p></div></div></header>
+        <div className="flex h-[45dvh] min-h-56 flex-col gap-4 overflow-y-auto bg-[#F8FAFC] p-4 sm:p-5 md:h-[540px]">
+          {history.isLoading&&<div role="status" aria-label="Loading messages" className="animate-pulse space-y-4"><div className="h-12 w-3/5 rounded-2xl bg-[#E6E9F0]"/><div className="ml-auto h-12 w-2/5 rounded-2xl bg-[#E8EEF7]"/></div>}
+          {!history.isLoading&&!history.isError&&!messages?.length&&<p className="m-auto text-center text-[#525866]">Start a conversation with {active.user.firstName}.</p>}
+          {(messages??[]).filter(m=>m.senderId===selected||m.receiverId===selected).map((m,i,rows)=>{const own=m.senderId===user.id;const day=new Date(m.createdAt).toLocaleDateString();return <div key={m.id} className="contents">{(i===0||new Date(rows[i-1].createdAt).toLocaleDateString()!==day)&&<div className="flex justify-center"><span className="rounded-full bg-[#EFF2F6] px-3 py-1 text-[12px] font-medium text-[#525866]">{day===new Date().toLocaleDateString()?"Today":day}</span></div>}<div className={"flex min-w-0 max-w-full items-start gap-2 md:max-w-xl "+(own?"self-end flex-row-reverse":"self-start")}><Avatar person={own?user:active.user} size={36}/><div className={"flex min-w-0 flex-col gap-1 "+(own?"items-end":"items-start")}><div className="flex items-baseline gap-2 text-[13px]"><span className="font-medium">{own?"You":active.user.firstName+" "+active.user.lastName}</span><span className="text-[#525866]">{time(m.createdAt)}{own&&m.read?" · Read":""}</span></div><div className={"rounded-[16px] px-4 py-3 shadow-sm "+(own?"bg-[#0A66C2] text-white":"border border-[#E2E6EC] bg-white")}><p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-[14px] leading-[21px]">{m.text}</p></div></div></div></div>})}
           {typing&&<p className="text-[13px] text-[#525866]">{active.user.firstName} is typing…</p>}<div ref={end}/>
         </div>
-        <form onSubmit={send} className="flex flex-col gap-2 border-t border-[#E2E6EC] bg-white p-4"><textarea rows={2} className={input+" resize-none"} aria-label="Write a message" placeholder="Write a message..." value={text} onChange={e=>changeText(e.target.value)} maxLength={4000}/><div className="flex items-center justify-between"><button type="button" aria-label="Insert emoji" onClick={()=>changeText(text+" 🙂")} className="grid h-9 w-9 place-items-center rounded-full text-[#525866] hover:bg-[#EFF2F6]"><Icon name="mood"/></button><button className={button} disabled={!text.trim()||!connected}>Send</button></div></form>
+        <form onSubmit={send} className="flex flex-col gap-2 border-t border-[#E2E6EC] bg-white p-4"><textarea rows={2} className={input+" resize-none"} aria-label="Write a message" placeholder="Write a message..." value={text} disabled={sendMutation.isPending} onChange={e=>changeText(e.target.value)} maxLength={4000}/><div className="flex items-center justify-between"><button type="button" aria-label="Insert emoji" disabled={sendMutation.isPending} onClick={()=>changeText(text+" 🙂")} className="grid h-9 w-9 place-items-center rounded-full text-[#525866] hover:bg-[#EFF2F6]"><Icon name="mood"/></button><button className={button} disabled={!text.trim()||!connected||sendMutation.isPending}>{sendMutation.isPending?"Sending…":"Send"}</button></div></form>
       </>:<div className="grid flex-1 place-items-center bg-[#F8FAFC] p-6 text-center text-[#525866]"><div><Icon name="chat_bubble" size={38}/><h2 className="mt-3 text-[17px] font-semibold text-[#191C21]">Select a conversation</h2><p>Reach out to a connection to start a conversation.</p></div></div>}
       </section>
     </div></div>;

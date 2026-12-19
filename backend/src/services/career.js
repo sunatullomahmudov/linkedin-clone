@@ -50,12 +50,14 @@ export async function createJob(user, body) {
   const job = { id: randomUUID(), companyId: company.id, recruiterId: user.id, ...jobFields(body), isOpen: true, createdAt: now() };
   return updateData("jobs.json", rows => { rows.push(job); return job; });
 }
-export function editJob(user, id, body, close = false) {
+export async function editJob(user, id, body, close = false) {
+  const company = !close && body.companyId !== undefined ? found((await readData("companies.json")).find(x => x.id === body.companyId), "Company") : null;
+  if (company) owns(company.ownerId, user.id);
   return updateData("jobs.json", rows => {
     const job = found(rows.find(x => x.id === id), "Job");
     owns(job.recruiterId, user.id);
     if (close) job.isOpen = false;
-    else Object.assign(job, jobFields({ ...job, ...body }));
+    else Object.assign(job, jobFields({ ...job, ...body }), { companyId: company?.id ?? job.companyId });
     return job;
   });
 }
@@ -107,8 +109,11 @@ export async function changeStatus(user,id,status) {
   const application = found(applications.find(x => x.id === id),"Application");
   const job = await getJob(user,application.jobId); owns(job.recruiterId,user.id);
   const result = await updateData("applications.json", rows => {
-    const row = found(rows.find(x => x.id === id),"Application"); row.status = status; return row;
+    const row = found(rows.find(x => x.id === id),"Application");
+    const changed = row.status !== status;
+    row.status = status;
+    return { application: row, changed };
   });
-  await createNotification(result.userId,"application_status",user.id,result.jobId);
-  return result;
+  if (result.changed) await createNotification(result.application.userId,"application_status",user.id,result.application.jobId);
+  return result.application;
 }
