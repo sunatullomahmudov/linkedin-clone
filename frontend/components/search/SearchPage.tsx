@@ -10,20 +10,29 @@ import MemberHeader from "@/components/MemberHeader";
 import { Icon, MemberSurface } from "@/components/dev3/Shell";
 import { imageUrl } from "@/components/network/Person";
 import FollowButton from "@/components/network/FollowButton";
-import { resultHref, searchTabs, type SearchResult, type SearchType } from "./searchResults";
+import { resultHref, searchTabs, type PeopleFilters, type SearchResult, type SearchType } from "./searchResults";
 
-export default function SearchPage({ query, type }: { query: string; type: SearchType | "all" }) {
+const degreeOptions = [["1", "1st degree"], ["2", "2nd degree"], ["3", "3rd+ degree"]];
+
+export default function SearchPage({ query, type, filters }: { query: string; type: SearchType | "all"; filters: PeopleFilters }) {
   const { t } = useI18n();
   const { session, error: sessionError } = useSession();
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [error, setError] = useState("");
   const token = session?.token;
+  const hasFilters = Boolean(type === "people" && (filters.degrees.length || filters.location || filters.company));
+  const shouldSearch = Boolean(query || hasFilters);
 
   useEffect(() => {
-    if (!token || !query) return;
+    if (!token || !shouldSearch) return;
     const controller = new AbortController();
     const params = new URLSearchParams({ q: query });
     if (type !== "all") params.set("type", type);
+    if (type === "people") {
+      filters.degrees.forEach((degree) => params.append("degree", degree));
+      if (filters.location) params.set("location", filters.location);
+      if (filters.company) params.set("company", filters.company);
+    }
     apiRequest<SearchResult[]>(`/search?${params}`, {
       headers: authHeaders(token),
       signal: controller.signal,
@@ -33,7 +42,7 @@ export default function SearchPage({ query, type }: { query: string; type: Searc
       if (!controller.signal.aborted) setError(errorText(error));
     });
     return () => controller.abort();
-  }, [query, token, type]);
+  }, [filters, query, shouldSearch, token, type]);
 
   const filterHref = (category: SearchType | "all") => `/search?q=${encodeURIComponent(query)}${category === "all" ? "" : `&type=${category}`}`;
   const groups = searchTabs.filter((tab) => type === "all" || type === tab.type);
@@ -52,11 +61,35 @@ export default function SearchPage({ query, type }: { query: string; type: Searc
           </nav>
       </div>
       <main className="mx-auto grid max-w-[1200px] items-start gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
+        {type === "people" && <form action="/search" className="min-w-0 space-y-4 rounded-2xl border border-[#E2E6EC] bg-white p-5 shadow-sm lg:sticky lg:top-20 lg:col-span-4">
+          <input type="hidden" name="q" value={query} />
+          <input type="hidden" name="type" value="people" />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[17px] font-semibold">{t("Filters")}</h2>
+            {hasFilters && <Link href={filterHref("people")} className="text-sm font-semibold text-[#0A66C2] hover:underline">{t("Reset all")}</Link>}
+          </div>
+          <fieldset className="space-y-2">
+            <legend className="mb-2 text-sm font-semibold">{t("Connections")}</legend>
+            {degreeOptions.map(([value, label]) => <label key={value} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="degree" value={value} defaultChecked={filters.degrees.includes(value)} />
+              {t(label)}
+            </label>)}
+          </fieldset>
+          <label className="block border-t border-[#E2E6EC] pt-3 text-sm font-semibold">
+            {t("Location")}
+            <input name="location" type="search" defaultValue={filters.location} className="mt-2 w-full rounded-lg border border-[#E2E6EC] px-3 py-2 font-normal" />
+          </label>
+          <label className="block border-t border-[#E2E6EC] pt-3 text-sm font-semibold">
+            {t("Current company")}
+            <input name="company" type="search" defaultValue={filters.company} className="mt-2 w-full rounded-lg border border-[#E2E6EC] px-3 py-2 font-normal" />
+          </label>
+          <button type="submit" className="rounded-full bg-[#0A66C2] px-4 py-2 text-sm font-semibold text-white">{t("Apply filters")}</button>
+        </form>}
         <div className="min-w-0 space-y-4 lg:col-span-8">
           <h1 className="sr-only">{t("Search results")}</h1>
           {(sessionError || error) && <p role="alert" className="mt-4 text-red-700">{t(sessionError || error)}</p>}
-          {!query && <p className="mt-4 text-sm text-[#525866]">{t("Enter a search term.")}</p>}
-          {query && !results && !error && !sessionError && <p role="status" className="mt-4">{t("Searching…")}</p>}
+          {!shouldSearch && <p className="mt-4 text-sm text-[#525866]">{t("Enter a search term.")}</p>}
+          {shouldSearch && !results && !error && !sessionError && <p role="status" className="mt-4">{t("Searching…")}</p>}
           {results?.length === 0 && <p className="mt-4 text-sm text-[#525866]">{t("No matching results.")}</p>}
           {results && groups.map((group) => {
             const matches = results.filter((result) => result.type === group.type);
@@ -84,7 +117,7 @@ export default function SearchPage({ query, type }: { query: string; type: Searc
             </section>;
           })}
         </div>
-        {query && <aside className="hidden rounded-2xl border border-[#E2E6EC] bg-white p-5 shadow-sm lg:sticky lg:top-20 lg:col-span-4 lg:block">
+        {query && type !== "people" && <aside className="hidden rounded-2xl border border-[#E2E6EC] bg-white p-5 shadow-sm lg:sticky lg:top-20 lg:col-span-4 lg:block">
           <h2 className="text-[17px] font-semibold">{t("Related searches")}</h2>
           <ul className="mt-2 space-y-1">
             {searchTabs.filter((tab) => tab.type !== type).map((tab) => (

@@ -16,7 +16,7 @@ import type { Post, PostPage } from "./types";
 import type { Preferences } from "@/lib/preferences";
 
 type Mode = "feed" | "saved" | "hashtag" | "post";
-type Props = { mode: Mode; value?: string; openComposer?: boolean };
+type Props = { mode: Mode; value?: string; openComposer?: boolean; initialFilter?: "network" };
 
 const news = [
   ["Enterprise AI hiring rebounds 28%", "2h ago · 14,820 readers"],
@@ -42,12 +42,12 @@ function FeedNews({ className }: { className: string }) {
   );
 }
 
-function FeedContent({ user, mode, value, openComposer = false }: Props & { user: User }) {
+function FeedContent({ user, mode, value, openComposer = false, initialFilter }: Props & { user: User }) {
   const { t } = useI18n();
   const client = useQueryClient();
   const router = useRouter();
   const [page, setPage] = useState(1);
-  const [selectedFilter, setFilter] = useState<string>();
+  const [selectedFilter, setFilter] = useState<string | undefined>(initialFilter);
   const composer = useRef<HTMLDialogElement>(null);
   const [compose, setCompose] = useState(openComposer);
   useEffect(() => {

@@ -111,7 +111,7 @@ export default function NetworkPage({ showConnections }: { showConnections: bool
         <div className="min-w-0 space-y-5 lg:col-span-9">
           <nav aria-label={t("Network view")} className="hidden gap-2 rounded-2xl border border-[#E2E6EC] bg-white p-2 shadow-sm lg:flex">
             <a href="#invitations" className="rounded-full bg-[#EBF3FC] px-4 py-1.5 font-semibold text-[#004182]">{t("Grow")}</a>
-            <Link href="/feed" className="rounded-full px-4 py-1.5 font-semibold hover:bg-[#F8FAFC]">{t("Catch up")}</Link>
+            <Link href="/feed?filter=network" className="rounded-full px-4 py-1.5 font-semibold hover:bg-[#F8FAFC]">{t("Catch up")}</Link>
           </nav>
           {(sessionError || error) && <p role="alert" className="text-red-700">{t(sessionError || error)}</p>}
           {!network && !sessionError && !error && <p role="status">{t("Loading network…")}</p>}

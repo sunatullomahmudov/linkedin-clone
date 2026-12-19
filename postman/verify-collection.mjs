@@ -68,6 +68,16 @@ async function send(name){
   checked.add(name);
 }
 
+async function request(path, user, body) {
+  const response = await fetch(vars.get("baseUrl") + "/api" + path, {
+    headers: { Authorization: "Bearer " + vars.get(user + "Token"), "Content-Type": "application/json" },
+    method: body ? "POST" : "GET",
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  assert.equal(response.status, body ? 201 : 200, path);
+  return response.json();
+}
+
 try{
   for(let i=0;i<80;i++){
     try{if((await fetch(vars.get("baseUrl")+"/api/health")).ok)break;}catch{}
@@ -78,7 +88,14 @@ try{
     "My profile","Recruiter profile","Update my profile","Profile views","User activity","Add experience","Edit experience","Add education","Add skill",
     "Upload avatar","Upload cover","Upload image for post","View uploaded image (public static)",
     "People you may know","Send connection request to recruiter","Outgoing requests","Incoming requests (Recruiter)","Decline request (alternative)",
-    "Send connection request to recruiter","Accept request (Recruiter)","My accepted connections","Endorse user skill (Recruiter)","Delete experience","Delete education","Delete skill",
+    "Send connection request to recruiter","Accept request (Recruiter)","My accepted connections","Endorse user skill (Recruiter)",
+  ]) await send(name);
+  const people = await request("/search?type=people&degree=1&location=dushanbe&company=demo+studio", "recruiter");
+  assert.deepEqual(people.map(({ id }) => id), [vars.get("userId")]);
+  assert.deepEqual(await request("/search?type=people&degree=2&degree=3", "recruiter"), []);
+  assert.deepEqual(await request("/search?type=people&company=unknown", "recruiter"), []);
+  for(const name of [
+    "Delete experience","Delete education","Delete skill",
     "User follow status","Toggle follow user","Create company","My companies","Company details","Edit company","Company follow status","Toggle follow company",
     "Create job","List open jobs","Filter jobs","My recruiter jobs","Job details","Edit job","Toggle saved job","Saved jobs",
     "Upload CV","Download own CV","Apply to job","My applications","Job applications (Recruiter)","Download applicant CV (Recruiter)","Change application status","Close job",
@@ -92,6 +109,28 @@ try{
   const socket=io(vars.get("baseUrl"),{auth:{token:vars.get("userToken")},transports:["websocket"],reconnection:false,autoConnect:false});
   sockets.push(socket);
   await new Promise((resolve,reject)=>{socket.once("connect",resolve);socket.once("connect_error",reject);socket.connect();});
+  const author = await request("/auth/me", "user");
+  const postId = vars.get("postId");
+  const commentPath = "/posts/" + postId + "/comments";
+  const mentionEvent = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("No live mention notification")), 5000);
+    socket.once("notification:new", (item) => { clearTimeout(timer); resolve(item); });
+  });
+  const [commented, mention] = await Promise.all([
+    request(commentPath, "recruiter", {
+      text: `Thanks @${author.firstName} ${author.lastName}!`,
+      mentionIds: [author.id, author.id],
+    }),
+    mentionEvent,
+  ]);
+  assert.equal(commented.comments.at(-1).text, `Thanks @${author.firstName} ${author.lastName}!`);
+  assert.equal(mention.type, "mention");
+  assert.equal(mention.entityId, postId);
+  assert.equal(mention.fromUserId, vars.get("recruiterId"));
+  await request(commentPath, "recruiter", { text: "No mention in this comment.", mentionIds: [author.id] });
+  const notifications = await request("/notifications", "user");
+  assert.equal(notifications.items.filter(({ type }) => type === "mention").length, 1);
+  assert.equal(notifications.items.find(({ id }) => id === mention.id)?.read, false);
   const result=await socket.timeout(5000).emitWithAck("message:send",{to:vars.get("recruiterId"),text:"Photo from collection test",image:png});
   assert.equal(result.ok,true);
   for(const name of ["Chat history with recruiter","Private chat image","User notifications","Recruiter notifications","Mark one notification read","Mark all notifications read","Delete post","Remove or cancel connection"])await send(name);

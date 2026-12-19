@@ -3,12 +3,13 @@ import { useI18n } from "@/lib/i18n";
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { request } from "@/lib/dev3-api";
 import Person, { imageUrl } from "@/components/network/Person";
 import { Icon, button, input, panel } from "@/components/dev3/Shell";
 import PostComposer from "./PostComposer";
 import { reactionTypes, type Comment, type Poll, type Post } from "./types";
+import type { SearchResult } from "@/components/search/searchResults";
 
 type Props = { post: Post; userId: string; onChange: (post: Post) => void; onRemove: (id: string) => void; onCreate: (post: Post) => void; expanded?: boolean };
 
@@ -61,12 +62,45 @@ export default function PostCard({ post, userId, onChange, onRemove, onCreate, e
   const [commentsOpen, setCommentsOpen] = useState(Boolean(expanded));
   const [replyId, setReplyId] = useState<string | null>(null);
   const [commentText, setCommentText] = useState("");
+  const [mentions, setMentions] = useState<SearchResult[]>([]);
+  const [suggestions, setSuggestions] = useState<SearchResult[]>([]);
+  const commentInput = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const actionStyle = "flex min-w-0 items-center justify-center gap-1 rounded-lg px-1 py-2 text-xs font-medium text-[#525866] hover:bg-[#F8FAFC] disabled:opacity-50 sm:gap-2 sm:text-sm";
   const root = `/posts/${post.id}`;
+  const mentionDraft = commentText.match(/(?:^|\s)@([\p{L}\p{N}'’ -]{1,60})$/u)?.[1];
+
+  useEffect(() => {
+    if (!commentsOpen || !mentionDraft?.trim() || mentions.length >= 5 ||
+      mentions.some(({ title }) => mentionDraft.startsWith(title + " "))) return;
+    let active = true;
+    const params = new URLSearchParams({ q: mentionDraft.trim(), type: "people", limit: "5" });
+    const timer = window.setTimeout(async () => {
+      try {
+        const people = await request<SearchResult[]>(`/search?${params}`);
+        if (active) setSuggestions(people.filter((person) => person.id !== userId && !mentions.some((item) => item.id === person.id)));
+      } catch {
+        if (active) setSuggestions([]);
+      }
+    }, 300);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [commentsOpen, mentionDraft, mentions, userId]);
+
+  function selectMention(person: SearchResult) {
+    if (!mentionDraft) return;
+    const text = commentText.slice(0, -mentionDraft.length) + person.title + " ";
+    if (text.length > 1000) return;
+    setCommentText(text);
+    setMentions([...mentions, person]);
+    setSuggestions([]);
+    commentInput.current?.focus();
+  }
 
   async function perform(path: string, method: string, body?: object) {
     setBusy(true);
@@ -80,6 +114,8 @@ export default function PostCard({ post, userId, onChange, onRemove, onCreate, e
         onChange(updated);
         if (path.endsWith("/comments")) {
           setCommentText("");
+          setMentions([]);
+          setSuggestions([]);
           setReplyId(null);
         }
       }
@@ -93,7 +129,7 @@ export default function PostCard({ post, userId, onChange, onRemove, onCreate, e
   function submitComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!commentText.trim() || busy) return;
-    void perform(root + "/comments", "POST", { text: commentText, parentId: replyId });
+    void perform(root + "/comments", "POST", { text: commentText, parentId: replyId, mentionIds: mentions.map(({ id }) => id) });
   }
 
   async function sharePost() {
@@ -178,7 +214,22 @@ export default function PostCard({ post, userId, onChange, onRemove, onCreate, e
         ))}
         <form onSubmit={submitComment} className="space-y-2">
           {replyId && <div className="flex gap-2 text-sm"><span>{t("Replying to a comment")}</span><button type="button" onClick={() => setReplyId(null)} className="text-[#0A66C2]">{t("Cancel reply")}</button></div>}
-          <textarea aria-label={replyId ? t("Write a reply") : t("Write a comment")} placeholder={replyId ? t("Write a reply...") : t("Add a comment...")} maxLength={1000} rows={2} value={commentText} onChange={(event) => setCommentText(event.target.value)} className={input} />
+          <textarea ref={commentInput} aria-label={replyId ? t("Write a reply") : t("Write a comment")} placeholder={replyId ? t("Write a reply...") : t("Add a comment...")} maxLength={1000} rows={2} value={commentText} onChange={(event) => {
+            const text = event.target.value;
+            setCommentText(text);
+            setSuggestions([]);
+            if (mentions.some((person) => !text.includes("@" + person.title))) {
+              setMentions(mentions.filter((person) => text.includes("@" + person.title)));
+            }
+          }} className={input} />
+          {mentionDraft && suggestions.length > 0 && <ul aria-label={t("Mention suggestions")} className="divide-y divide-[#E2E6EC] rounded-xl border border-[#E2E6EC] bg-white">
+            {suggestions.map((person) => <li key={person.id}>
+              <button type="button" className="block w-full px-3 py-2 text-left text-sm hover:bg-[#F8FAFC]" onClick={() => selectMention(person)}>
+                <span className="block font-semibold">{person.title}</span>
+                {person.subtitle && <span className="block text-[#525866]">{person.subtitle}</span>}
+              </button>
+            </li>)}
+          </ul>}
           <button type="submit" disabled={busy || !commentText.trim()} className={button}>{replyId ? t("Send reply") : t("Send comment")}</button>
         </form>
       </section>}

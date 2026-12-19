@@ -70,25 +70,17 @@ function ShellContent({children,viewport}:{children:(user:User)=>ReactNode;viewp
   const [error, setError] = useState("");
   const user = session?.user;
   const client=useQueryClient();
-  const {data:conversations=[]}=useQuery({queryKey:["conversations",user?.id],queryFn:()=>request<Conversation[]>("/conversations"),enabled:Boolean(user)});
-  const {data:notifications}=useQuery({queryKey:["notifications",user?.id],queryFn:()=>request<NotificationList>("/notifications"),enabled:Boolean(user)});
   const { data: profile } = useQuery({
     queryKey: ["member-profile", user?.id],
     queryFn: user ? () => request<Pick<User, "avatarUrl" | "coverUrl" | "headline">>(`/users/${encodeURIComponent(user.id)}`) : skipToken,
   });
   const member = session && { ...session.user, avatarUrl: profile?.avatarUrl, coverUrl: profile?.coverUrl, headline: profile?.headline };
-  const notificationCount=notifications?.unread??0;
-  const unread=conversations.reduce((n,c)=>n+c.unread,0);
   useEffect(()=>{
     let active=true;
     const token=localStorage.getItem(tokenKey);
     if(!token){router.replace("/login");return;}
-    const refresh=()=>{if(active)void client.invalidateQueries({queryKey:["conversations"]});};
-    request<User>("/auth/me").then(u=>{if(active){setSession({ user: u, token });connectSocket(token);void refresh();}}).catch(e=>{if(!active)return;if(e instanceof ApiError&&e.status===401){localStorage.removeItem(tokenKey);client.clear();router.replace("/login");}else setError(e.message);});
-    const refreshNotices=()=>{if(active)void client.invalidateQueries({queryKey:["notifications"]});};
-    socket.on("notification:new",refreshNotices);socket.on("connect",refreshNotices);
-    socket.on("message:new",refresh);socket.on("message:deleted",refresh);socket.on("message:edited",refresh);socket.on("message:read",refresh);socket.on("connect",refresh);
-    return()=>{active=false;socket.off("notification:new",refreshNotices);socket.off("connect",refreshNotices);socket.off("message:new",refresh);socket.off("message:deleted",refresh);socket.off("message:edited",refresh);socket.off("message:read",refresh);socket.off("connect",refresh);disconnectSocket();};
+    request<User>("/auth/me").then(u=>{if(active)setSession({ user: u, token });}).catch(e=>{if(!active)return;if(e instanceof ApiError&&e.status===401){localStorage.removeItem(tokenKey);client.clear();router.replace("/login");}else setError(e.message);});
+    return()=>{active=false;};
   },[router,client]);
   function signOut() {
     disconnectSocket();
@@ -99,7 +91,7 @@ function ShellContent({children,viewport}:{children:(user:User)=>ReactNode;viewp
 
   return (
     <MemberSurface viewport={viewport}>
-      {session && member && <SharedMemberHeader user={member} token={session.token} unread={unread} notificationCount={notificationCount} onSignOut={signOut} />}
+      {session && member && <SharedMemberHeader user={member} token={session.token} onSignOut={signOut} />}
       <main className={"mx-auto w-full max-w-[1200px] px-4 sm:px-6 " + (viewport ? "flex min-h-0 flex-1 flex-col py-3 sm:py-4" : "py-6")}>
         {error ? <p role="alert" className="text-red-700">{t(error)}</p> : member ? children(member) : <p role="status">{t("Loading account…")}</p>}
       </main>
@@ -116,14 +108,39 @@ type HeaderProps = {
   user: User;
   token: string;
   query?: string;
-  unread?: number;
-  notificationCount?: number;
   onSignOut: () => void;
 };
 
-export function SharedMemberHeader({ user, token, query, unread = 0, notificationCount = 0, onSignOut }: HeaderProps) {
+export function SharedMemberHeader({ user, token, query, onSignOut }: HeaderProps) {
   const { t } = useI18n();
   const path = usePathname();
+  const client = useQueryClient();
+  const { data: conversations = [] } = useQuery({
+    queryKey: ["conversations", user.id],
+    queryFn: () => request<Conversation[]>("/conversations"),
+  });
+  const { data: notifications } = useQuery({
+    queryKey: ["notifications", user.id],
+    queryFn: () => request<NotificationList>("/notifications"),
+  });
+  const unread = conversations.reduce((count, conversation) => count + conversation.unread, 0);
+  const notificationCount = notifications?.unread ?? 0;
+
+  useEffect(() => {
+    const refreshMessages = () => void client.invalidateQueries({ queryKey: ["conversations"] });
+    const refreshNotifications = () => void client.invalidateQueries({ queryKey: ["notifications"] });
+    const messageEvents = ["message:new", "message:deleted", "message:edited", "message:read", "connect"];
+    for (const event of messageEvents) socket.on(event, refreshMessages);
+    socket.on("notification:new", refreshNotifications);
+    socket.on("connect", refreshNotifications);
+    connectSocket(token);
+    return () => {
+      for (const event of messageEvents) socket.off(event, refreshMessages);
+      socket.off("notification:new", refreshNotifications);
+      socket.off("connect", refreshNotifications);
+      disconnectSocket();
+    };
+  }, [client, token]);
   const dark = useSyncExternalStore(subscribeTheme, currentTheme, () => false);
   const [menu, setMenu] = useState(false);
   const navigation = [

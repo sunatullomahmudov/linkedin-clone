@@ -19,17 +19,53 @@ const sources = {
   },
 };
 
-export async function searchRecords(query, type, limit) {
+function searchTerm(value) {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+async function filterPeople(people, { userId, degree, location, company }) {
+  const locationTerm = searchTerm(location);
+  const companyTerm = searchTerm(company);
+  const degrees = (typeof degree === "string" ? [degree] : Array.isArray(degree) ? degree : [])
+    .filter((value) => ["1", "2", "3"].includes(value));
+
+  const direct = new Set();
+  const second = new Set();
+  if (degrees.length) {
+    const connections = (await readData("connections.json")).filter(({ status }) => status === "accepted");
+    for (const { senderId, receiverId } of connections) {
+      if (senderId === userId) direct.add(receiverId);
+      if (receiverId === userId) direct.add(senderId);
+    }
+    for (const { senderId, receiverId } of connections) {
+      if (direct.has(senderId)) second.add(receiverId);
+      if (direct.has(receiverId)) second.add(senderId);
+    }
+  }
+
+  return people.filter((person) => {
+    if (locationTerm && !searchTerm(person.location).includes(locationTerm)) return false;
+    if (companyTerm && !(person.experience ?? []).some((item) => !item.endDate && searchTerm(item.company).includes(companyTerm))) return false;
+    if (!degrees.length) return true;
+    if (person.id === userId) return false;
+    if (direct.has(person.id)) return degrees.includes("1");
+    return degrees.includes(second.has(person.id) ? "2" : "3");
+  });
+}
+
+export async function searchRecords(query, type, limit, filters = {}) {
   const terms = typeof query === "string" ? query.trim().toLowerCase().split(/\s+/).filter(Boolean) : [];
   if (type && !Object.hasOwn(sources, type)) {
     throw Object.assign(new Error("Unknown search type."), { status: 400 });
   }
-  if (!terms.length) return [];
+  const hasPeopleFilters = type === "people" && (filters.degree || searchTerm(filters.location) || searchTerm(filters.company));
+  if (!terms.length && !hasPeopleFilters) return [];
 
   const types = type ? [type] : Object.keys(sources);
   const results = await Promise.all(types.map(async (category) => {
     const { file, format } = sources[category];
-    const records = await readData(file);
+    const rows = await readData(file);
+    const records = hasPeopleFilters ? await filterPeople(rows, filters) : rows;
     return records.map(format).filter((record) => {
       const text = `${record.title ?? ""} ${record.subtitle}`.toLowerCase();
       return terms.every((term) => text.includes(term));

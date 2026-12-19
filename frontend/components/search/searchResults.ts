@@ -6,6 +6,7 @@ export const searchTabs = [
 ] as const;
 
 export type SearchType = typeof searchTabs[number]["type"];
+export type PeopleFilters = { degrees: string[]; location: string; company: string };
 export type SearchResult = {
   id: string;
   type: SearchType;

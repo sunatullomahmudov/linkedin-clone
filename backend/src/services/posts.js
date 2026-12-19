@@ -221,6 +221,19 @@ export async function reactToPost(id, userId, type) {
 export async function addComment(id, userId, body = {}) {
   const text = cleanText(body.text);
   if (!text || text.length > 1000) fail(400, "Write a comment up to 1000 characters.");
+  const mentionIds = Array.isArray(body.mentionIds)
+    ? new Set(body.mentionIds.filter((value) => typeof value === "string").slice(0, 5))
+    : new Set();
+  const mentioned = new Set();
+  if (mentionIds.size) {
+    for (const user of await readData("users.json")) {
+      if (!mentionIds.has(user.id) || user.id === userId) continue;
+      const name = [user.firstName, user.lastName].join(" ").trim();
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const tag = new RegExp(`(^|[^\\p{L}\\p{N}_@])@${escaped}(?![\\p{L}\\p{N}_])`, "iu");
+      if (name && tag.test(text)) mentioned.add(user.id);
+    }
+  }
   const target = await updateData(file, (posts) => {
     const post = postById(posts, id);
     const comments = post.comments ??= [];
@@ -229,7 +242,10 @@ export async function addComment(id, userId, body = {}) {
     comments.push({ id: randomUUID(), authorId: userId, text, parentId: parent?.id ?? null, createdAt: new Date().toISOString() });
     return [...new Set([post.authorId, parent?.authorId].filter(Boolean))];
   });
-  await Promise.all(target.map((recipient) => createNotification(recipient, "comment", userId, id)));
+  await Promise.all([
+    ...target.filter((recipient) => !mentioned.has(recipient)).map((recipient) => createNotification(recipient, "comment", userId, id)),
+    ...[...mentioned].map((recipient) => createNotification(recipient, "mention", userId, id)),
+  ]);
   return getPost(id, userId);
 }
 

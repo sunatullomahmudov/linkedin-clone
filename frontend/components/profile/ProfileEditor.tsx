@@ -64,7 +64,7 @@ export default function ProfileEditor({ mode, profile, onClose, onSave }: Props)
       aria-labelledby="profile-editor-title"
       onClose={onClose}
       onCancel={(event) => { if (isSaving) event.preventDefault(); }}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-[672px] overflow-auto rounded-2xl bg-white text-[#191c21] backdrop:bg-slate-900/55"
+      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-[672px] overflow-auto rounded-2xl bg-white text-[#191C21] backdrop:bg-slate-900/55"
     >
       <header className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
         <h2 id="profile-editor-title" className="text-[17px] font-semibold">{mode === "intro" ? t("Edit intro") : t("Edit about section")}</h2>
