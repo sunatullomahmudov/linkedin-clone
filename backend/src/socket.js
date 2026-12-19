@@ -1,6 +1,6 @@
 import { Server } from "socket.io";
 import { findSessionUser } from "./services/auth.js";
-import { checkConnection, markRead, peers, sendMessage } from "./services/conversations.js";
+import { checkConnection, deleteMessage, markRead, peers, sendMessage } from "./services/conversations.js";
 
 let socketServer;
 export function getSocketServer() { return socketServer; }
@@ -8,6 +8,7 @@ export function getSocketServer() { return socketServer; }
 export function setupSocket(httpServer, allowedOrigins) {
   const io = new Server(httpServer, {
     cors: { origin: allowedOrigins },
+    maxHttpBufferSize: 3 * 1024 * 1024,
     allowRequest: (request, callback) => {
       const origin = request.headers.origin;
       callback(null, !origin || allowedOrigins.includes(origin));
@@ -46,10 +47,15 @@ export function setupSocket(httpServer, allowedOrigins) {
         reply({ok:true,data:await fn(payload??{})});
       } catch(error) { reply({ok:false,message:error.status && error.status<500 ? error.message : "Could not complete this action."}); }
     });
-    handle("message:send",async({to,text})=>{
-      const message=await sendMessage(userId,to,text);
+    handle("message:send",async({to,text,image})=>{
+      const message=await sendMessage(userId,to,text,image);
       io.to(userId).to(to).emit("message:new",message);
       return message;
+    });
+    handle("message:delete",async({id})=>{
+      const message=await deleteMessage(userId,id);
+      io.to(userId).to(message.receiverId).emit("message:deleted",message);
+      return {id};
     });
     for(const event of ["typing:start","typing:stop"]) handle(event,async({to})=>{
       await checkConnection(userId,to); io.to(to).emit(event,{from:userId});

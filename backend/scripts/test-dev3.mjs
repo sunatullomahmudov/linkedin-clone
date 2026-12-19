@@ -164,6 +164,38 @@ try {
   const history = await api("/api/conversations/" + from + "/messages", { token: owner });
   assert.equal(history[0].text, "Live message"); assert.equal(history[0].read, true);
   console.log("PASS: accepted connection only, sender from JWT, typing, live delivery, read/unread, reconnect and persisted history");
+  // Photo messages and sender-only deletion.
+  const receiver=sockets.at(-1);
+  const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9sAAAAASUVORK5CYII=","base64");
+  await ack(uSocket,"message:send",{to,text:"",image:Buffer.from("invalid")},false);
+  await ack(uSocket,"message:send",{to,text:"",image:Buffer.concat([png,Buffer.alloc(2*1024*1024)])},false);
+  await ack(uSocket,"message:send",{to:outsider.user.id,text:"",image:png},false);
+  const photoEvent=event(receiver,"message:new",m=>Boolean(m.imageFile));
+  const photo=await ack(uSocket,"message:send",{to,text:"",image:png});
+  assert.equal((await photoEvent).id,photo.id);
+  const imagePath="/api/conversations/images/"+photo.id;
+  await api(imagePath,{status:401});
+  await api(imagePath,{token:other,status:404});
+  for(const token of [owner,user]){
+    const response=await api(imagePath,{token,raw:true});
+    assert.match(response.headers.get("content-type"),/image\/png/);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()),png);
+  }
+  await ack(receiver,"message:delete",{id:photo.id},false);
+  const deleted=event(receiver,"message:deleted",m=>m.id===photo.id);
+  await ack(uSocket,"message:delete",{id:photo.id});
+  await deleted;
+  await api(imagePath,{token:owner,status:404});
+  assert.equal((await api("/api/conversations/"+from+"/messages",{token:owner})).some(m=>m.id===photo.id),false);
+  await ack(uSocket,"message:delete",{id:sent.id});
+  assert.equal((await api("/api/conversations/"+from+"/messages",{token:owner})).length,0);
+  assert.equal((await api("/api/conversations",{token:owner}))[0].unread,0);
+  console.log("PASS: private photo delivery, validation, authorization and realtime deletion");
+  // One successful login was already attempted above; four additional attempts are allowed.
+  for(let i=0;i<4;i++) await api("/api/auth/login",{method:"POST",body:{email:applicant.user.email,password:"wrong"},status:401});
+  const limited=await api("/api/auth/login",{method:"POST",body:{email:applicant.user.email,password},status:429,raw:true});
+  assert.ok(Number(limited.headers.get("retry-after"))>0);
+  console.log("PASS: 5 login attempts per IP per minute, then HTTP 429 and Retry-After");
   console.log("All Dev 3 integration checks passed.");
 } catch (error) {
   console.error(error);
