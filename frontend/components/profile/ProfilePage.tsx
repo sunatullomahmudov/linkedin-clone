@@ -1,4 +1,5 @@
 "use client";
+import { useI18n } from "@/lib/i18n";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -34,6 +35,7 @@ export type Profile = {
 };
 
 export default function ProfilePage({ id, showActivity }: { id: string; showActivity: boolean }) {
+  const { t } = useI18n();
   const { session, error: sessionError } = useSession();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [editor, setEditor] = useState<"intro" | "about" | null>(null);
@@ -69,15 +71,15 @@ export default function ProfilePage({ id, showActivity }: { id: string; showActi
     <MemberSurface>
       {session && <MemberHeader user={session.user} token={session.token} />}
       <main className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6">
-        {(error || sessionError) && <p role="alert">{error || sessionError}</p>}
-        {!profile && !error && !sessionError && <p role="status">Loading profile…</p>}
+        {(error || sessionError) && <p role="alert">{t(error || sessionError)}</p>}
+        {!profile && !error && !sessionError && <p role="status">{t("Loading profile…")}</p>}
 
         {profile && token && viewerId && (
           <div className="grid items-start gap-6 lg:grid-cols-12">
           <div className="min-w-0 space-y-4 lg:col-span-8">
-            <nav aria-label="Profile sections" className="flex gap-2 text-sm font-semibold">
-              <Link href={`/profile/${encodeURIComponent(id)}`} aria-current={!showActivity ? "page" : undefined} className="rounded-full border border-slate-200 bg-white px-4 py-1.5 aria-[current=page]:border-[#0a66c2] aria-[current=page]:text-[#0a66c2]">Profile</Link>
-              <Link href={`/profile/${encodeURIComponent(id)}?tab=activity`} aria-current={showActivity ? "page" : undefined} className="rounded-full border border-slate-200 bg-white px-4 py-1.5 aria-[current=page]:border-[#0a66c2] aria-[current=page]:text-[#0a66c2]">Activity</Link>
+            <nav aria-label={t("Profile sections")} className="flex gap-2 text-sm font-semibold">
+              <Link href={`/profile/${encodeURIComponent(id)}`} aria-current={!showActivity ? "page" : undefined} className="rounded-full border border-slate-200 bg-white px-4 py-1.5 aria-[current=page]:border-[#0a66c2] aria-[current=page]:text-[#0a66c2]">{t("Profile")}</Link>
+              <Link href={`/profile/${encodeURIComponent(id)}?tab=activity`} aria-current={showActivity ? "page" : undefined} className="rounded-full border border-slate-200 bg-white px-4 py-1.5 aria-[current=page]:border-[#0a66c2] aria-[current=page]:text-[#0a66c2]">{t("Activity")}</Link>
             </nav>
             {showActivity ? <ProfileActivity id={profile.id} token={token} isOwner={false} /> : <>
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -94,14 +96,14 @@ export default function ProfilePage({ id, showActivity }: { id: string; showActi
                         <span aria-hidden="true">{profile.firstName[0]}{profile.lastName[0]}</span>
                       )}
                     </div>
-                    {isOwner && <button type="button" onClick={() => setEditor("intro")} className="rounded-full px-3 py-2 text-sm font-semibold text-[#0a66c2] hover:bg-blue-50">Edit intro</button>}
+                    {isOwner && <button type="button" onClick={() => setEditor("intro")} className="rounded-full px-3 py-2 text-sm font-semibold text-[#0a66c2] hover:bg-blue-50">{t("Edit intro")}</button>}
                   </div>
 
                   <h1 className="mt-3 break-words text-2xl font-semibold">{profile.firstName} {profile.lastName}</h1>
                   {profile.headline && <p className="mt-1 break-words">{profile.headline}</p>}
                   {profile.location && <p className="mt-2 break-words text-sm text-[#525866]">{profile.location}</p>}
                   <p className="mt-2 text-sm font-medium text-[#0a66c2]">
-                    {profile.connectionCount} {profile.connectionCount === 1 ? "connection" : "connections"}
+                    {profile.connectionCount} {profile.connectionCount === 1 ? t("connection") : t("connections")}
                     {isOwner && ` · ${profile.followerCount} ${profile.followerCount === 1 ? "follower" : "followers"}`}
                   </p>
                   {isOwner ? <ProfilePhoto token={token} onSave={saveProfile} /> : (
@@ -116,8 +118,8 @@ export default function ProfilePage({ id, showActivity }: { id: string; showActi
               {(isOwner || profile.about) && (
                 <section className="rounded-2xl border border-slate-200 bg-white px-4 py-5 sm:px-6">
                   <div className="flex items-center justify-between gap-4">
-                    <h2 className="text-[17px] font-semibold">About</h2>
-                    {isOwner && <button type="button" onClick={() => setEditor("about")} className="rounded-full px-3 py-2 text-sm font-semibold text-[#0a66c2] hover:bg-blue-50">Edit about section</button>}
+                    <h2 className="text-[17px] font-semibold">{t("About")}</h2>
+                    {isOwner && <button type="button" onClick={() => setEditor("about")} className="rounded-full px-3 py-2 text-sm font-semibold text-[#0a66c2] hover:bg-blue-50">{t("Edit about section")}</button>}
                   </div>
                   {profile.about && <p className="mt-2 whitespace-pre-wrap break-words">{profile.about}</p>}
                 </section>
@@ -133,11 +135,11 @@ export default function ProfilePage({ id, showActivity }: { id: string; showActi
           </div>
           {!showActivity && isOwner && <aside className="hidden rounded-2xl border border-[#E2E6EC] bg-white p-5 shadow-sm lg:sticky lg:top-20 lg:col-span-4 lg:block">
             <div className="border-b border-[#E2E6EC] pb-4">
-              <h2 className="text-[17px] font-semibold">Profile language</h2>
-              <p className="mt-1 text-[13px] text-[#525866]">English</p>
+              <h2 className="text-[17px] font-semibold">{t("Profile language")}</h2>
+              <p className="mt-1 text-[13px] text-[#525866]">{t("English")}</p>
             </div>
             <div className="pt-4">
-              <h2 className="text-[17px] font-semibold">Profile URL</h2>
+              <h2 className="text-[17px] font-semibold">{t("Profile URL")}</h2>
               <Link href={`/profile/${encodeURIComponent(profile.id)}`} className="mt-1 block break-all text-[13px] text-[#0A66C2] hover:underline">
                 /profile/{profile.id}
               </Link>

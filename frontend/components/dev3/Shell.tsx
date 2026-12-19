@@ -1,4 +1,5 @@
 "use client";
+import { useI18n, LanguageSwitcher } from "@/lib/i18n";
 import Link from "next/link";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
@@ -64,6 +65,7 @@ export default function Shell({children}:{children:(user:User)=>ReactNode}) {
   return <QueryProvider><ShellContent>{children}</ShellContent></QueryProvider>;
 }
 function ShellContent({children}:{children:(user:User)=>ReactNode}) {
+  const { t } = useI18n();
 
   const router = useRouter();
   const [session, setSession] = useState<{ user: User; token: string } | null>(null);
@@ -101,7 +103,7 @@ function ShellContent({children}:{children:(user:User)=>ReactNode}) {
     <MemberSurface>
       {session && member && <SharedMemberHeader user={member} token={session.token} unread={unread} notificationCount={notificationCount} onSignOut={signOut} />}
       <main className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6">
-        {error ? <p role="alert" className="text-red-700">{error}</p> : member ? children(member) : <p role="status">Loading account…</p>}
+        {error ? <p role="alert" className="text-red-700">{t(error)}</p> : member ? children(member) : <p role="status">{t("Loading account…")}</p>}
       </main>
     </MemberSurface>
   );
@@ -122,6 +124,7 @@ type HeaderProps = {
 };
 
 export function SharedMemberHeader({ user, token, query, unread = 0, notificationCount = 0, onSignOut }: HeaderProps) {
+  const { t } = useI18n();
   const path = usePathname();
   const dark = useSyncExternalStore(subscribeTheme, currentTheme, () => false);
   const [menu, setMenu] = useState(false);
@@ -134,41 +137,42 @@ export function SharedMemberHeader({ user, token, query, unread = 0, notificatio
   ];
   const accountMenu = (
     <div className="relative">
-      <button type="button" aria-label="Me" aria-expanded={menu} onClick={() => setMenu(!menu)} className="flex items-center gap-2 rounded-full p-1 hover:bg-[#F8FAFC]">
+      <button type="button" aria-label={t("Me")} aria-expanded={menu} onClick={() => setMenu(!menu)} className="flex items-center gap-2 rounded-full p-1 hover:bg-[#F8FAFC]">
         <Avatar person={user} size={32} />
-        <span className="hidden text-[13px] font-medium sm:inline">Me</span>
+        <span className="hidden text-[13px] font-medium sm:inline">{t("Me")}</span>
         <span className="hidden sm:inline-flex"><Icon name="expand_more" size={18} /></span>
       </button>
-      {menu && <div className="absolute left-0 top-full mt-2 w-40 rounded-xl border border-[#E2E6EC] bg-white p-2 shadow-lg sm:right-0 sm:left-auto">
-        <Link className="block rounded-lg p-2 hover:bg-[#F8FAFC]" href={"/profile/" + user.id} onClick={() => setMenu(false)}>View profile</Link>
-        <Link className="block rounded-lg p-2 hover:bg-[#F8FAFC]" href="/settings" onClick={() => setMenu(false)}>Settings</Link>
-        <Link className="block rounded-lg p-2 hover:bg-[#F8FAFC]" href="/groups" onClick={() => setMenu(false)}>Groups</Link>
-        <Link className="block rounded-lg p-2 hover:bg-[#F8FAFC]" href="/events" onClick={() => setMenu(false)}>Events</Link>
+      {menu && <div className="absolute left-0 top-full mt-2 w-52 rounded-xl border border-[#E2E6EC] bg-white p-2 shadow-lg sm:right-0 sm:left-auto">
+        <Link className="block rounded-lg p-2 hover:bg-[#F8FAFC]" href={"/profile/" + user.id} onClick={() => setMenu(false)}>{t("View profile")}</Link>
+        <Link className="block rounded-lg p-2 hover:bg-[#F8FAFC]" href="/settings" onClick={() => setMenu(false)}>{t("Settings")}</Link>
+        <Link className="block rounded-lg p-2 hover:bg-[#F8FAFC]" href="/groups" onClick={() => setMenu(false)}>{t("Groups")}</Link>
+        <Link className="block rounded-lg p-2 hover:bg-[#F8FAFC]" href="/events" onClick={() => setMenu(false)}>{t("Events")}</Link>
         <button type="button" className="flex w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-[#F8FAFC]" onClick={toggleTheme}>
-          <Icon name={dark ? "light_mode" : "dark_mode"} size={18} />{dark ? "Light mode" : "Dark mode"}
+          <Icon name={dark ? "light_mode" : "dark_mode"} size={18} />{dark ? t("Light mode") : t("Dark mode")}
         </button>
-        <button type="button" className="w-full rounded-lg p-2 text-left hover:bg-[#F8FAFC]" onClick={onSignOut}>Sign out</button>
+        <div className="p-2"><LanguageSwitcher /></div>
+        <button type="button" className="w-full rounded-lg p-2 text-left hover:bg-[#F8FAFC]" onClick={onSignOut}>{t("Sign out")}</button>
       </div>}
     </div>
   );
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#E2E6EC] bg-white">
-      <div className="mx-auto flex min-h-16 max-w-[1200px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:flex-nowrap lg:gap-5 lg:py-0">
+      <div className="mx-auto flex min-h-16 max-w-[1200px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:flex-nowrap lg:gap-3 lg:py-0">
         <div className="flex min-w-0 flex-1 items-center gap-4 lg:max-w-md">
           <div className="sm:hidden">{accountMenu}</div>
-          <Link href="/feed" aria-label="LinkedIn Home" className="hidden size-9 shrink-0 place-items-center rounded-lg bg-[#0A66C2] text-white sm:grid">
+          <Link href="/feed" aria-label={t("LinkedIn Home")} className="hidden size-9 shrink-0 place-items-center rounded-lg bg-[#0A66C2] text-white sm:grid">
             <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-current">
               <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.69 1.39-1.69a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 1 0 0-3.36 1.68 1.68 0 0 0 0 3.36m1.39 9.94v-8.37H5.5v8.37h2.77z" />
             </svg>
           </Link>
           <SearchBox key={query} token={token} initialQuery={query} />
-          <Link href="/messages" aria-label="Messaging" className="relative p-2 text-[#525866] sm:hidden">
+          <Link href="/messages" aria-label={t("Messaging")} className="relative p-2 text-[#525866] sm:hidden">
             <Icon name="chat_bubble" size={21} />
             {unread > 0 && <span className="absolute top-0 right-0 rounded-full bg-[#0A66C2] px-1 text-[10px] text-white">{unread}</span>}
           </Link>
         </div>
-        <nav aria-label="Primary navigation" className="hidden w-full items-center justify-between gap-1 sm:flex lg:w-auto">
+        <nav aria-label={t("Primary navigation")} className="hidden w-full items-center justify-between gap-1 sm:flex lg:w-auto">
           {navigation.map(({ label, mobile, icon, href }) => {
             const active = path.startsWith(href) || (href === "/jobs" && path.startsWith("/companies"));
             const count = href === "/messages" ? unread : href === "/notifications" ? notificationCount : 0;
@@ -176,14 +180,14 @@ export function SharedMemberHeader({ user, token, query, unread = 0, notificatio
               <Link
                 key={href}
                 href={href}
-                aria-label={count ? label + ", " + count + " unread" : label}
+                aria-label={count ? t(label) + ", " + count + t(" " + "unread") : t(label)}
                 aria-current={active ? "page" : undefined}
-                className={"relative flex flex-col items-center rounded-lg px-1 py-1.5 text-[11px] leading-4 font-medium sm:px-3.5 sm:text-xs " +
+                className={"relative flex flex-col items-center rounded-lg px-1 py-1.5 text-[11px] leading-4 font-medium sm:px-2 sm:text-xs " +
                   (active ? "text-[#0A66C2]" : "text-[#525866] hover:bg-[#F8FAFC] hover:text-[#191C21]")}
               >
                 <Icon name={icon} size={22} />
-                <span className="whitespace-nowrap sm:hidden">{mobile}</span>
-                <span className="hidden whitespace-nowrap sm:inline">{label}</span>
+                <span className="whitespace-nowrap sm:hidden">{t(mobile)}</span>
+                <span className="hidden text-center leading-tight sm:inline">{t(label)}</span>
                 {count > 0 && <span className={`absolute top-1 right-3.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-xs text-white tabular-nums ${href === "/notifications" ? "bg-[#BA1A1A]" : "bg-[#0A66C2]"}`}>{count}</span>}
                 {active && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[#0A66C2]" />}
               </Link>
@@ -193,12 +197,12 @@ export function SharedMemberHeader({ user, token, query, unread = 0, notificatio
           {accountMenu}
         </nav>
       </div>
-      <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[#E2E6EC] bg-white pb-[env(safe-area-inset-bottom)] sm:hidden">
+      <nav aria-label={t("Mobile navigation")} className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[#E2E6EC] bg-white pb-[env(safe-area-inset-bottom)] sm:hidden">
         {[navigation[0], navigation[1], { mobile: "Post", icon: "add", href: "/feed?compose=1" }, navigation[4], navigation[2]].map(({ mobile, icon, href }) => {
           const active = path === href || (href === "/jobs" && path.startsWith("/jobs/"));
           return <Link key={href} href={href} aria-current={active ? "page" : undefined}
-            className={"relative flex min-w-0 flex-1 flex-col items-center py-2 text-[11px] font-medium " + (active ? "text-[#0A66C2]" : "text-[#525866]")}>
-            <Icon name={icon} size={20} />{mobile}
+            className={"relative flex min-w-0 flex-1 flex-col items-center px-0.5 py-2 text-center text-[10px] leading-tight font-medium " + (active ? "text-[#0A66C2]" : "text-[#525866]")}>
+            <Icon name={icon} size={20} />{t(mobile)}
             {href === "/notifications" && notificationCount > 0 && <span className="absolute top-1 left-1/2 rounded-full bg-[#0A66C2] px-1 text-[10px] text-white">{notificationCount}</span>}
           </Link>;
         })}

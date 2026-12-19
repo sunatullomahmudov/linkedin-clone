@@ -1,4 +1,5 @@
 "use client";
+import { useI18n } from "@/lib/i18n";
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
@@ -26,6 +27,7 @@ async function loadNetwork(token: string, signal?: AbortSignal): Promise<Network
 }
 
 export default function NetworkPage({ showConnections }: { showConnections: boolean }) {
+  const { t } = useI18n();
   const { session, error: sessionError } = useSession();
   const [network, setNetwork] = useState<Network | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,22 +71,22 @@ export default function NetworkPage({ showConnections }: { showConnections: bool
         <main className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6">
           <div className="max-w-[760px] overflow-hidden rounded-2xl border border-[#E2E6EC] bg-white shadow-sm">
             <header className="space-y-4 border-b border-[#E2E6EC] p-5 sm:p-6">
-              <Link href="/network" className="inline-flex items-center gap-1 text-sm font-semibold text-[#0A66C2] hover:underline"><Icon name="arrow_back" size={16} /> My Network</Link>
+              <Link href="/network" className="inline-flex items-center gap-1 text-sm font-semibold text-[#0A66C2] hover:underline"><Icon name="arrow_back" size={16} />{" " + t("My Network")}</Link>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-2xl font-semibold">{network ? `${network.connections.length} Connections` : "Connections"}</h1>
-                <input type="search" value={connectionQuery} onChange={(event) => setConnectionQuery(event.target.value)} aria-label="Filter connections" placeholder="Search by name..."
+                <h1 className="text-2xl font-semibold">{network ? `${network.connections.length} Connections` : t("Connections")}</h1>
+                <input type="search" value={connectionQuery} onChange={(event) => setConnectionQuery(event.target.value)} aria-label={t("Filter connections")} placeholder={t("Search by name...")}
                   className="rounded-full border border-[#E2E6EC] bg-[#EFF2F6] px-3.5 py-2 outline-none focus:border-[#0A66C2]" />
               </div>
             </header>
-            {(sessionError || error) && <p role="alert" className="p-5 text-red-700">{sessionError || error}</p>}
-            {!network && !sessionError && !error && <p role="status" className="p-5">Loading connections…</p>}
-            {matches?.length === 0 && <p className="p-5 text-[#525866]">{connectionQuery ? "No matching connections." : "No connections yet."}</p>}
+            {(sessionError || error) && <p role="alert" className="p-5 text-red-700">{t(sessionError || error)}</p>}
+            {!network && !sessionError && !error && <p role="status" className="p-5">{t("Loading connections…")}</p>}
+            {matches?.length === 0 && <p className="p-5 text-[#525866]">{connectionQuery ? t("No matching connections.") : t("No connections yet.")}</p>}
             <ul className="divide-y divide-[#E2E6EC]">
               {matches?.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
                 <Person person={item.person} />
                 <div className="flex items-center gap-2">
-                  <Link className={buttonClass} href={`/messages?userId=${encodeURIComponent(item.person.id)}`}>Message</Link>
-                  <button disabled={busy} onClick={() => void changeConnection(item.id, "DELETE")} className={buttonClass}>Remove</button>
+                  <Link className={buttonClass} href={`/messages?userId=${encodeURIComponent(item.person.id)}`}>{t("Message")}</Link>
+                  <button disabled={busy} onClick={() => void changeConnection(item.id, "DELETE")} className={buttonClass}>{t("Remove")}</button>
                 </div>
               </li>)}
             </ul>
@@ -99,38 +101,38 @@ export default function NetworkPage({ showConnections }: { showConnections: bool
       {session && <MemberHeader token={session.token} user={session.user} />}
       <main className="mx-auto grid max-w-[1200px] items-start gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
         <aside className="rounded-2xl border border-[#E2E6EC] bg-white p-5 shadow-sm lg:sticky lg:top-20 lg:col-span-3">
-          <h1 className="text-[17px] font-semibold">Manage my network</h1>
-          {network && <nav aria-label="Network sections" className="mt-3 flex flex-wrap gap-2 text-sm text-[#525866] lg:flex-col">
-            <Link href="/network?view=connections" className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-[#F8FAFC]"><Icon name="group" size={18} /> Connections <span className="ml-auto tabular-nums">{network.connections.length}</span></Link>
-            <a href="#invitations" className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-[#F8FAFC]"><Icon name="assignment" size={18} /> Invitations <span className="ml-auto tabular-nums">{network.incoming.length}</span></a>
-            <a href="#sent" className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-[#F8FAFC]"><Icon name="chat_bubble" size={18} /> Sent <span className="ml-auto tabular-nums">{network.sent.length}</span></a>
+          <h1 className="text-[17px] font-semibold">{t("Manage my network")}</h1>
+          {network && <nav aria-label={t("Network sections")} className="mt-3 flex flex-wrap gap-2 text-sm text-[#525866] lg:flex-col">
+            <Link href="/network?view=connections" className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-[#F8FAFC]"><Icon name="group" size={18} />{" " + t("Connections") + " "}<span className="ml-auto tabular-nums">{network.connections.length}</span></Link>
+            <a href="#invitations" className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-[#F8FAFC]"><Icon name="assignment" size={18} />{" " + t("Invitations") + " "}<span className="ml-auto tabular-nums">{network.incoming.length}</span></a>
+            <a href="#sent" className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-[#F8FAFC]"><Icon name="chat_bubble" size={18} />{" " + t("Sent") + " "}<span className="ml-auto tabular-nums">{network.sent.length}</span></a>
           </nav>}
         </aside>
         <div className="min-w-0 space-y-5 lg:col-span-9">
-          <nav aria-label="Network view" className="hidden gap-2 rounded-2xl border border-[#E2E6EC] bg-white p-2 shadow-sm lg:flex">
-            <a href="#invitations" className="rounded-full bg-[#EBF3FC] px-4 py-1.5 font-semibold text-[#004182]">Grow</a>
-            <Link href="/feed" className="rounded-full px-4 py-1.5 font-semibold hover:bg-[#F8FAFC]">Catch up</Link>
+          <nav aria-label={t("Network view")} className="hidden gap-2 rounded-2xl border border-[#E2E6EC] bg-white p-2 shadow-sm lg:flex">
+            <a href="#invitations" className="rounded-full bg-[#EBF3FC] px-4 py-1.5 font-semibold text-[#004182]">{t("Grow")}</a>
+            <Link href="/feed" className="rounded-full px-4 py-1.5 font-semibold hover:bg-[#F8FAFC]">{t("Catch up")}</Link>
           </nav>
-          {(sessionError || error) && <p role="alert" className="text-red-700">{sessionError || error}</p>}
-          {!network && !sessionError && !error && <p role="status">Loading network…</p>}
+          {(sessionError || error) && <p role="alert" className="text-red-700">{t(sessionError || error)}</p>}
+          {!network && !sessionError && !error && <p role="status">{t("Loading network…")}</p>}
           {network && <>
             <section id="invitations" className="scroll-mt-24 rounded-2xl border border-[#E2E6EC] bg-white p-5 shadow-sm">
-              <h2 className="font-semibold">Invitations ({network.incoming.length})</h2>
-              {!network.incoming.length && <p className="mt-3 text-sm text-[#525866]">No pending invitations.</p>}
+              <h2 className="font-semibold">{t("Invitations (")}{network.incoming.length})</h2>
+              {!network.incoming.length && <p className="mt-3 text-sm text-[#525866]">{t("No pending invitations.")}</p>}
               <ul className="divide-y divide-slate-100">
                 {network.incoming.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <Person person={item.person} />
                   <div className="flex gap-2">
-                    <button disabled={busy} onClick={() => void changeConnection(`${item.id}/decline`, "PUT")} className="px-3 text-sm font-medium">Ignore</button>
-                    <button disabled={busy} onClick={() => void changeConnection(`${item.id}/accept`, "PUT")} className={buttonClass}>Accept</button>
+                    <button disabled={busy} onClick={() => void changeConnection(`${item.id}/decline`, "PUT")} className="px-3 text-sm font-medium">{t("Ignore")}</button>
+                    <button disabled={busy} onClick={() => void changeConnection(`${item.id}/accept`, "PUT")} className={buttonClass}>{t("Accept")}</button>
                   </div>
                 </li>)}
               </ul>
             </section>
 
             <section className="rounded-2xl border border-[#E2E6EC] bg-white p-5 shadow-sm">
-              <h2 className="font-semibold">People you may know</h2>
-              {!network.suggestions.length && <p className="mt-3 text-sm text-[#525866]">No suggestions right now.</p>}
+              <h2 className="font-semibold">{t("People you may know")}</h2>
+              {!network.suggestions.length && <p className="mt-3 text-sm text-[#525866]">{t("No suggestions right now.")}</p>}
               <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {network.suggestions.map((person) => <li key={person.id} className="flex flex-col overflow-hidden rounded-2xl border border-[#E2E6EC] bg-white">
                   <div className="relative hidden h-16 bg-[#EBF3FC] sm:block">
@@ -142,31 +144,31 @@ export default function NetworkPage({ showConnections }: { showConnections: bool
                       <Link href={`/profile/${person.id}`} className="break-words font-semibold hover:underline">{person.firstName} {person.lastName}</Link>
                       <p className="break-words text-[13px] text-[#525866]">{person.headline}</p>
                     </div>
-                    <p className="w-full text-[13px] text-[#525866] sm:mt-auto">{person.mutualCount} mutual {person.mutualCount === 1 ? "connection" : "connections"}</p>
-                    <button disabled={busy} onClick={() => void changeConnection(person.id, "POST")} className={buttonClass + " w-full"}>Connect</button>
+                    <p className="w-full text-[13px] text-[#525866] sm:mt-auto">{person.mutualCount}{" " + t("mutual") + " "}{person.mutualCount === 1 ? t("connection") : t("connections")}</p>
+                    <button disabled={busy} onClick={() => void changeConnection(person.id, "POST")} className={buttonClass + " w-full"}>{t("Connect")}</button>
                   </div>
                 </li>)}
               </ul>
             </section>
 
             <section id="sent" className="scroll-mt-24 rounded-2xl border border-[#E2E6EC] bg-white p-5 shadow-sm">
-              <h2 className="font-semibold">Sent invitations ({network.sent.length})</h2>
-              {!network.sent.length && <p className="mt-3 text-sm text-[#525866]">No sent invitations.</p>}
+              <h2 className="font-semibold">{t("Sent invitations (")}{network.sent.length})</h2>
+              {!network.sent.length && <p className="mt-3 text-sm text-[#525866]">{t("No sent invitations.")}</p>}
               <ul className="divide-y divide-slate-100">
                 {network.sent.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <Person person={item.person} />
-                  <button disabled={busy} onClick={() => void changeConnection(item.id, "DELETE")} className={buttonClass}>Withdraw</button>
+                  <button disabled={busy} onClick={() => void changeConnection(item.id, "DELETE")} className={buttonClass}>{t("Withdraw")}</button>
                 </li>)}
               </ul>
             </section>
 
             <section id="connections" className="scroll-mt-24 rounded-2xl border border-[#E2E6EC] bg-white p-5 shadow-sm">
-              <h2 className="font-semibold">Connections ({network.connections.length})</h2>
-              {!network.connections.length && <p className="mt-3 text-sm text-[#525866]">No connections yet.</p>}
+              <h2 className="font-semibold">{t("Connections (")}{network.connections.length})</h2>
+              {!network.connections.length && <p className="mt-3 text-sm text-[#525866]">{t("No connections yet.")}</p>}
               <ul className="divide-y divide-slate-100">
                 {network.connections.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <Person person={item.person} />
-                  <button disabled={busy} onClick={() => void changeConnection(item.id, "DELETE")} className={buttonClass}>Remove</button>
+                  <button disabled={busy} onClick={() => void changeConnection(item.id, "DELETE")} className={buttonClass}>{t("Remove")}</button>
                 </li>)}
               </ul>
             </section>

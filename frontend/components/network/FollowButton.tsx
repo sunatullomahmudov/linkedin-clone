@@ -1,4 +1,5 @@
 "use client";
+import { useI18n } from "@/lib/i18n";
 
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api";
@@ -7,6 +8,7 @@ import { authHeaders, errorText } from "@/lib/session";
 type FollowState = { following: boolean; followerCount: number };
 
 export default function FollowButton({ token, type, id }: { token: string; type: "user" | "company"; id: string }) {
+  const { t } = useI18n();
   const [follow, setFollow] = useState<FollowState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -35,10 +37,10 @@ export default function FollowButton({ token, type, id }: { token: string; type:
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" disabled={busy || !follow} onClick={() => void toggle()} className="rounded-full border border-[#0a66c2] px-4 py-1.5 text-sm font-semibold text-[#0a66c2] disabled:opacity-50">
-        {follow?.following ? "Unfollow" : "Follow"}
+        {follow?.following ? t("Unfollow") : t("Follow")}
       </button>
-      {follow && <span className="text-sm text-[#525866]">{follow.followerCount} {follow.followerCount === 1 ? "follower" : "followers"}</span>}
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {follow && <span className="text-sm text-[#525866]">{follow.followerCount} {follow.followerCount === 1 ? t("follower") : t("followers")}</span>}
+      {error && <p role="alert" className="text-sm text-red-700">{t(error)}</p>}
     </div>
   );
 }

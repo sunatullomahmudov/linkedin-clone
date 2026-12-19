@@ -1,4 +1,5 @@
 "use client";
+import { useI18n } from "@/lib/i18n";
 
 import Image from "next/image";
 import { useEffect, useState, type ChangeEvent } from "react";
@@ -7,6 +8,7 @@ import { authHeaders, errorText } from "@/lib/session";
 import type { Profile } from "./ProfilePage";
 
 export default function ProfilePhoto({ token, onSave }: { token: string; onSave: (profile: Profile) => void }) {
+  const { t } = useI18n();
   const [kind, setKind] = useState<"avatar" | "cover">("avatar");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
@@ -56,21 +58,19 @@ export default function ProfilePhoto({ token, onSave }: { token: string; onSave:
 
   return (
     <details className="mt-4 text-sm">
-      <summary className="cursor-pointer font-semibold text-[#0a66c2]">Edit profile photos</summary>
+      <summary className="cursor-pointer font-semibold text-[#0a66c2]">{t("Edit profile photos")}</summary>
       <form onSubmit={(event) => void upload(event)} className="mt-3 space-y-3">
-        <label className="block">Photo type
-          <select value={kind} onChange={(event) => setKind(event.target.value === "avatar" ? "avatar" : "cover")} disabled={busy} className="ml-2 rounded border border-slate-300 px-2 py-1">
-            <option value="avatar">Profile photo</option>
-            <option value="cover">Cover image</option>
+        <label className="block">{t("Photo type")}<select value={kind} onChange={(event) => setKind(event.target.value === "avatar" ? "avatar" : "cover")} disabled={busy} className="ml-2 rounded border border-slate-300 px-2 py-1">
+            <option value="avatar">{t("Profile photo")}</option>
+            <option value="cover">{t("Cover image")}</option>
           </select>
         </label>
-        <label className="block">Choose image
-          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={selectFile} disabled={busy} className="mt-1 block max-w-full" />
+        <label className="block">{t("Choose image")}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={selectFile} disabled={busy} className="mt-1 block max-w-full" />
         </label>
-        {preview && <Image src={preview} alt="Selected image preview" width={240} height={140} unoptimized className="h-32 w-auto max-w-full rounded-lg object-contain" />}
-        {error && <p role="alert" className="text-red-700">{error}</p>}
+        {preview && <Image src={preview} alt={t("Selected image preview")} width={240} height={140} unoptimized className="h-32 w-auto max-w-full rounded-lg object-contain" />}
+        {error && <p role="alert" className="text-red-700">{t(error)}</p>}
         <button type="submit" disabled={!file || busy} className="rounded-full bg-[#0a66c2] px-4 py-2 font-semibold text-white disabled:opacity-50">
-          {busy ? "Uploading…" : "Save photo"}
+          {busy ? t("Uploading…") : t("Save photo")}
         </button>
       </form>
     </details>

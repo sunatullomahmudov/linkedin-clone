@@ -1,4 +1,5 @@
 "use client";
+import { useI18n } from "@/lib/i18n";
 
 import Link from "next/link";
 import Image from "next/image";
@@ -12,6 +13,7 @@ import FollowButton from "@/components/network/FollowButton";
 import { resultHref, searchTabs, type SearchResult, type SearchType } from "./searchResults";
 
 export default function SearchPage({ query, type }: { query: string; type: SearchType | "all" }) {
+  const { t } = useI18n();
   const { session, error: sessionError } = useSession();
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [error, setError] = useState("");
@@ -40,27 +42,27 @@ export default function SearchPage({ query, type }: { query: string; type: Searc
     <MemberSurface>
       {session && <MemberHeader token={session.token} user={session.user} query={query} />}
       <div className="border-b border-[#E2E6EC] bg-white">
-          <nav aria-label="Search filters" className="mx-auto flex max-w-[1200px] flex-wrap gap-2 px-4 py-3 sm:px-6">
+          <nav aria-label={t("Search filters")} className="mx-auto flex max-w-[1200px] flex-wrap gap-2 px-4 py-3 sm:px-6">
             {[{ type: "all", label: "All" } as const, ...searchTabs].map((tab) => (
               <Link key={tab.type} aria-current={tab.type === type ? "page" : undefined} href={filterHref(tab.type)}
                 className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold ${tab.type === type ? "border-[#0A66C2] bg-[#0A66C2] text-white" : "border-[#E2E6EC] hover:bg-[#F8FAFC]"}`}>
-                {tab.label}
+                {t(tab.label)}
               </Link>
             ))}
           </nav>
       </div>
       <main className="mx-auto grid max-w-[1200px] items-start gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
         <div className="min-w-0 space-y-4 lg:col-span-8">
-          <h1 className="sr-only">Search results</h1>
-          {(sessionError || error) && <p role="alert" className="mt-4 text-red-700">{sessionError || error}</p>}
-          {!query && <p className="mt-4 text-sm text-[#525866]">Enter a search term.</p>}
-          {query && !results && !error && !sessionError && <p role="status" className="mt-4">Searching…</p>}
-          {results?.length === 0 && <p className="mt-4 text-sm text-[#525866]">No matching results.</p>}
+          <h1 className="sr-only">{t("Search results")}</h1>
+          {(sessionError || error) && <p role="alert" className="mt-4 text-red-700">{t(sessionError || error)}</p>}
+          {!query && <p className="mt-4 text-sm text-[#525866]">{t("Enter a search term.")}</p>}
+          {query && !results && !error && !sessionError && <p role="status" className="mt-4">{t("Searching…")}</p>}
+          {results?.length === 0 && <p className="mt-4 text-sm text-[#525866]">{t("No matching results.")}</p>}
           {results && groups.map((group) => {
             const matches = results.filter((result) => result.type === group.type);
             if (!matches.length) return null;
             return <section key={group.type} className="rounded-2xl border border-[#E2E6EC] bg-white p-5 shadow-sm sm:p-6">
-            <h2 className="text-[20px] font-semibold">{group.label}</h2>
+            <h2 className="text-[20px] font-semibold">{t(group.label)}</h2>
             <ul className="mt-3 divide-y divide-[#E2E6EC]">
             {(type === "all" ? matches.slice(0, 3) : matches).map((result) => {
               const href = resultHref(result);
@@ -78,15 +80,15 @@ export default function SearchPage({ query, type }: { query: string; type: Searc
               );
             })}
             </ul>
-            {type === "all" && <Link href={filterHref(group.type)} className="block border-t border-[#E2E6EC] pt-3 text-center font-semibold text-[#0A66C2] hover:underline">See all {group.label.toLowerCase()} results</Link>}
+            {type === "all" && <Link href={filterHref(group.type)} className="block border-t border-[#E2E6EC] pt-3 text-center font-semibold text-[#0A66C2] hover:underline">{t("See all") + " "}{t(group.label)}{" " + t("results")}</Link>}
             </section>;
           })}
         </div>
         {query && <aside className="hidden rounded-2xl border border-[#E2E6EC] bg-white p-5 shadow-sm lg:sticky lg:top-20 lg:col-span-4 lg:block">
-          <h2 className="text-[17px] font-semibold">Related searches</h2>
+          <h2 className="text-[17px] font-semibold">{t("Related searches")}</h2>
           <ul className="mt-2 space-y-1">
             {searchTabs.filter((tab) => tab.type !== type).map((tab) => (
-              <li key={tab.type}><Link href={filterHref(tab.type)} className="flex items-center gap-2 rounded-lg p-2 text-[#525866] hover:bg-[#F8FAFC]"><Icon name="search" size={18} />{query} · {tab.label}</Link></li>
+              <li key={tab.type}><Link href={filterHref(tab.type)} className="flex items-center gap-2 rounded-lg p-2 text-[#525866] hover:bg-[#F8FAFC]"><Icon name="search" size={18} />{query} · {t(tab.label)}</Link></li>
             ))}
           </ul>
         </aside>}
