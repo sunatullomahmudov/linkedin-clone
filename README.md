@@ -28,6 +28,17 @@ Frontend — URL-е, ки Next.js дар terminal нишон медиҳад (м�
 
 Пеш аз Auth аз [намунаи backend](backend/.env.example) файли `backend/.env` соз ва JWT secret-и локалӣ мон. Агар адреси API дигар шавад, аз [намунаи frontend](frontend/.env.example) файли `frontend/.env.local` соз. Файлҳои дорои secret ба Git намедароянд.
 
+## Маълумоти демо
+
+Дар папкаи `backend` аккаунтҳо ва постҳои деморо бо аксҳо омода кун.
+
+```bash
+npm run seed:dev3
+npm run seed:dev2
+```
+
+Агар маълумоти демо аллакай бошад, фармонҳо ҷойҳои холии аксҳоро пур мекунанд. Аксҳои профил барои шахсиятҳои намунавӣ ҳастанд. [Аксҳо ва иҷозатномаи Pexels](backend/scripts/demo-media/README.md)
+
 ## Git барои се нафар
 
 Ҳар задача аз `main`-и нав сар мешавад. Мисол барои Auth:

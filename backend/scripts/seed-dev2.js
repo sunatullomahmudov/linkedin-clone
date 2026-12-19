@@ -1,4 +1,5 @@
 import { readData, updateData } from "../src/utils/db.js";
+import { installDemoPhoto } from "./demo-media.js";
 
 if (process.env.NODE_ENV === "production") throw new Error("Demo seed is not permitted in production.");
 
@@ -23,12 +24,24 @@ const texts = [
   "Our study group finished a prototype connecting profiles, a feed, and job listings. We are testing it with three accounts before the demo. #frontend",
 ];
 
+const photos = ["team-review", "product-team", "coding-workspace", "code-review", "design-workshop", "team-planning"];
+const imageUrls = await Promise.all(photos.map((photo, index) => installDemoPhoto(photo, 101 + index)));
+const photoOrder = [0, 2, 1, 3, 2, 5, 4, 4, 3, 5, 1, 3, 2, 0, 4];
+const demoAuthors = new Set(users.map((user) => user.id));
+
 await updateData("posts.json", (posts) => {
   for (const [index, text] of texts.entries()) {
     const id = `demo-feed-${index + 1}`;
-    if (posts.some((post) => post.id === id)) continue;
+    const imageUrl = imageUrls[photoOrder[index]];
+    const existing = posts.find((post) => post.id === id);
+    if (existing) {
+      if (!existing.imageUrl && !existing.poll && !existing.repostId && existing.text === text && demoAuthors.has(existing.authorId)) {
+        existing.imageUrl = imageUrl;
+      }
+      continue;
+    }
     posts.push({
-      id, authorId: users[index % users.length].id, text, imageUrl: "",
+      id, authorId: users[index % users.length].id, text, imageUrl,
       hashtags: [...text.matchAll(/#(\w+)/g)].map((match) => match[1]),
       createdAt: new Date(Date.now() - index * 3600000).toISOString(),
     });
